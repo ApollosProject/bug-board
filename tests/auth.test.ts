@@ -113,7 +113,7 @@ test("OAuth fails closed, protects unknown APIs and resources, and separates coo
     for (const path of [
       "/team",
       "/api/new-route",
-      "/api/issues/APO-1/extra",
+      "/team/stats/extra",
       "/static/resources/engineering-expectations.pdf",
     ])
       assert.ok(
@@ -121,7 +121,7 @@ test("OAuth fails closed, protects unknown APIs and resources, and separates coo
           .get("x-middleware-rewrite")
           ?.includes("/signin"),
       );
-    for (const path of ["/api/team/zach", "/api/issues/APO-1", "/api/cron/metrics", "/api/cron/reviews", "/healthz"])
+    for (const path of ["/api/team/zach", "/api/cron/metrics", "/api/cron/reviews", "/healthz", "/team/stats"])
       assert.equal(
         (
           await proxy(new NextRequest(`http://localhost:3000${path}`))

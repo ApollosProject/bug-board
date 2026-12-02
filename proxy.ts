@@ -5,6 +5,7 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const publicRoute = [
     "/healthz",
+    "/team/stats",
     "/login",
     "/logout",
     "/auth/github/callback",
@@ -13,7 +14,7 @@ export async function proxy(request: NextRequest) {
     "/static/og-image.png",
   ].includes(path);
   const apiRoute =
-    /^\/api\/(team|issues)\/[^/]+$/.test(path) ||
+    /^\/api\/team\/[^/]+$/.test(path) ||
     refreshJobs.some((job) => path === `/api/cron/${job}`);
   if (publicRoute || apiRoute || !oauthEnabled()) return NextResponse.next();
   if (!authConfigured())

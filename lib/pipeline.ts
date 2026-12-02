@@ -1,9 +1,9 @@
 import { creditedAuthors, reviewReadyAt } from "./github";
-import { engineers, people, slugFor } from "./config";
+import { engineers, people, priorityLabels, slugFor } from "./config";
 import { ciState } from "./reviews";
 import { isPriorityBug } from "./metrics";
 import { fixingURLs } from "./regressions";
-import type { Issue, IssueState, PullRequest } from "./types";
+import type { Issue, IssueState, PullRequest, Window } from "./types";
 
 const stageKey = (state: IssueState) => `${state.type}:${state.name}`;
 const stateKey = (state: IssueState) => state.id || stageKey(state);
@@ -113,21 +113,6 @@ export function stageSummary(completed: Issue[], open: Issue[], now = Date.now()
   };
 }
 
-// Calendar time left until Done, from completed issues that had already spent at least as long
-// since entering this status. Same-priority work is used when it has enough samples.
-export function remainingTime(issue: Issue, completed: Issue[], now = Date.now()) {
-  const entered = Date.parse(issue.stageEnteredAt || "");
-  if (!active(issue.state) || !Number.isFinite(entered) || entered > now) return null;
-  const age = (now - entered) / 1000, key = stageKey(issue.state);
-  const left = (issues: Issue[]) => issues.flatMap((done) => {
-    const total = done.stageToDone?.[key];
-    return total !== undefined && total >= age ? [total - age] : [];
-  });
-  const same = left(completed.filter((done) => done.priority === issue.priority));
-  const samePriority = same.length >= 5;
-  return { age, samePriority, ...durationStats(samePriority ? same : left(completed)) };
-}
-
 export function firstReviewSeconds(pr: PullRequest) {
   if (!pr.readiness) return null;
   const created = Date.parse(pr.createdAt), merged = Date.parse(pr.mergedAt || "");
@@ -176,6 +161,45 @@ export function mergeBlocker(pr: PullRequest) {
   const ci = ciState(pr);
   return ci === "failing" ? "CI failing" : ci === "running" ? "CI running" :
     ci === "none" ? "No CI status" : "Awaiting merge";
+}
+const inHours = (n: number | null) => n === null ? null : Math.round(n / 360) / 10;
+const hourStats = ({ median, p85, count }: { median: number | null; p85: number | null; count: number }) =>
+  ({ median_hours: inHours(median), p85_hours: inHours(p85), samples: count });
+const hours = (seconds: (number | null | undefined)[]) =>
+  hourStats(durationStats(seconds.filter((n): n is number => typeof n === "number")));
+// Public team timing for any agent: aggregates of the Everyone cohort only. Never add names,
+// identifiers, titles, links, or per-person values; the route serves this without auth.
+export function teamStats(report: { completed: Issue[]; prs: PullRequest[]; window: Window }, open: Issue[]) {
+  const completed = report.completed.filter((issue) => teamIssue(issue, true));
+  const prs = report.prs.filter((pr) => teamPR(pr, true));
+  const priorities = [...new Set(completed.map((issue) => issue.priority))].sort();
+  const bugs = recovery(completed);
+  return {
+    window: { start: report.window.start, end: report.window.end, days: report.window.days },
+    note: "Elapsed calendar time, not effort. Linear statuses cover completed APO issues; to_done runs from an issue's latest entry into the status until it was completed.",
+    statuses: stageSummary(completed, open.filter((issue) => teamIssue(issue, true))).rows.map((row) => {
+      const key = stageKey(row.state), toDone = (issues: Issue[]) => hours(issues.map((i) => i.stageToDone?.[key]));
+      return {
+        status: row.state.name,
+        type: row.state.type,
+        open_now: row.current,
+        time_in_status: hourStats(row),
+        to_done: Object.fromEntries([
+          ["All", toDone(completed)] as const,
+          ...priorities.map((p) => [priorityLabels[p] || String(p), toDone(completed.filter((i) => i.priority === p))] as const),
+        ].filter(([, stats]) => stats.samples)),
+      };
+    }),
+    pull_requests: {
+      first_automated_feedback: hours(prs.map((pr) => feedbackSeconds(pr).automated)),
+      first_human_review: hours(prs.map(firstReviewSeconds)),
+      first_human_decision: hours(prs.map((pr) => feedbackSeconds(pr).decision)),
+      ci_runner_queue: hours(prs.map((pr) => pr.delivery?.queue)),
+      ci_wall: hours(prs.map((pr) => pr.delivery?.ci)),
+      merge_to_production: hours(completed.filter((i) => fixingURLs(i).length).map((i) => mergeToProduction(i, report.prs))),
+    },
+    urgent_high_bugs: { created_to_done: hours(bugs.fixed), created_to_production: hours(bugs.production) },
+  };
 }
 export function duration(seconds: number | null) {
   if (seconds === null) return "Unknown";

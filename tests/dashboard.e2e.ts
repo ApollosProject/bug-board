@@ -139,13 +139,16 @@ test("sign-in card has room around its action on phones and desktop", async ({
     await app.screenshot(`signin-${width}`);
   }
 });
-test("health is public, API and cron remain closed without authentication", { tags: ["smoke"] }, async ({
+test("health and team stats are public, API and cron remain closed without authentication", { tags: ["smoke"] }, async ({
   app,
 }) => {
   const health = await fetch(new URL("/healthz", app.baseUrl));
   expect(health.status).toBe(200);
   expect(await health.json()).toEqual({ status: "ok" });
-  for (const path of ["/api/team/zach", "/api/issues/APO-1", "/api/cron/metrics"]) {
+  const stats = await fetch(new URL("/team/stats", app.baseUrl));
+  expect([200, 503]).toContain(stats.status);
+  expect(stats.headers.get("content-type")).toContain("application/json");
+  for (const path of ["/api/team/zach", "/api/cron/metrics"]) {
     const response = await fetch(new URL(path, app.baseUrl));
     expect([401, 503]).toContain(response.status);
     expect(response.headers.get("content-type")).toContain("application/json");
