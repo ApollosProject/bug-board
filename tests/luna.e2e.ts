@@ -6,14 +6,14 @@ test(
   async ({ app, agent, screen, browser }) => {
     await app.open("/");
     await agent.act(
-      "Navigate to Reviews, filter Author to Zach and Reviewer to Michael, then apply the filters. Do not sign in or trigger any deployment.",
+      "Navigate to Reviews, filter Author to Brandon and Reviewer to Michael, then apply the filters. Do not sign in or trigger any deployment.",
     );
     await expect(
       screen.getByRole("heading", "Reviews", { exact: true }),
     ).toBeVisible();
-    await expect(browser).toHaveURL(/author=zach.*reviewer=michael/);
+    await expect(browser).toHaveURL(/author=brandon.*reviewer=michael/);
     await agent.assert(
-      "The Reviews dashboard displays Author and Reviewer filters with Zach and Michael selected, respectively.",
+      "The Reviews dashboard displays Author and Reviewer filters with Brandon and Michael selected, respectively.",
     );
     await app.screenshot("luna-review-filters");
   },

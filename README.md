@@ -120,7 +120,7 @@ Partially configured auth fails closed with `503`. Vercel production/preview dep
 
 ```sh
 curl -H "Authorization: Bearer $BUG_BOARD_API_KEY" \
-  "$APP_URL/api/team/zach?start=2026-08-31&end=2026-09-25"
+  "$APP_URL/api/team/brandon?start=2026-08-31&end=2026-09-25"
 ```
 
 `X-API-Key` is also accepted. No configured key returns `503`. A bad or missing key returns `401`. An unknown person returns `404`. Unavailable integration data returns `503`.

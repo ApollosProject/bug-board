@@ -9,7 +9,7 @@ const project = (id: string, overrides: Partial<Project> = {}): Project => ({
   name: id,
   url: `https://linear.app/project/${id}`,
   status: { name: "Ready", type: "planned" },
-  lead: { displayName: "Zach" },
+  lead: { displayName: "Brandon" },
   members: { nodes: [] },
   initiatives: { nodes: [] },
   ...overrides,
@@ -30,8 +30,8 @@ test("timeline includes undated active ownership, preserves dated bounds, and ke
   });
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-10-12T12:00:00Z") });
   const projects = [
-    project("undated-lead", { priorityLabel: "High", description: "Short summary", progress: 0.42, members: { nodes: [{ displayName: "Zach" }, { displayName: "Outside Collaborator" }] } }),
-    project("undated-member", { lead: null, members: { nodes: [{ displayName: "Zach" }] }, priorityLabel: "Low" }),
+    project("undated-lead", { priorityLabel: "High", description: "Short summary", progress: 0.42, members: { nodes: [{ displayName: "Brandon" }, { displayName: "Outside Collaborator" }] } }),
+    project("undated-member", { lead: null, members: { nodes: [{ displayName: "Brandon" }] }, priorityLabel: "Low" }),
     project("dated", { startDate: "2026-10-19", targetDate: "2026-10-25", priorityLabel: "Medium" }),
     project("start-only", { startDate: "2026-10-19" }),
     project("target-only", { targetDate: "2026-10-25" }),
@@ -94,7 +94,7 @@ test("timeline includes undated active ownership, preserves dated bounds, and ke
   assert.match(anchor("undated-lead"), /class="timeline-bar neutral idle lead"/);
   assert.doesNotMatch(html, /class="timeline-bar[^>]*title=/);
   assert.match(card("undated-lead"), /<strong>undated-lead<\/strong><p>Short summary<\/p><p><meter value="0.42"><\/meter>42%<\/p>/);
-  assert.match(card("undated-lead"), /<dt>Status<\/dt><dd>Ready<\/dd>[^]*<dt>Priority<\/dt><dd>High<\/dd>[^]*<dt>Lead<\/dt><dd>Zach<\/dd>[^]*<dt>Members<\/dt><dd>Outside Collaborator<\/dd>/);
+  assert.match(card("undated-lead"), /<dt>Status<\/dt><dd>Ready<\/dd>[^]*<dt>Priority<\/dt><dd>High<\/dd>[^]*<dt>Lead<\/dt><dd>Brandon<\/dd>[^]*<dt>Members<\/dt><dd>Outside Collaborator<\/dd>/);
   assert.match(card("undated-lead"), /<small>Opens in Linear in a new tab<\/small>/);
   assert.match(anchor("started"), /class="timeline-bar onTrack lead"/);
   assert.match(card("started"), /<dt>Status<\/dt><dd>In Progress · On track<\/dd>/);

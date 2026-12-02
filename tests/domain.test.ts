@@ -54,7 +54,7 @@ function issue(overrides: Partial<Issue> = {}): Issue {
     createdAt: "2026-09-01T00:00:00Z",
     updatedAt: "2026-09-06T00:00:00Z",
     completedAt: "2026-09-06T00:00:00Z",
-    assignee: { displayName: "zach", name: "zach" },
+    assignee: { displayName: "brandon", name: "brandon" },
     project: null,
     state: { name: "Done", type: "completed" },
     labels: { nodes: [{ name: "Bug" }] },
@@ -67,7 +67,7 @@ function project(overrides: Partial<Project> = {}): Project {
     name: "Project",
     url: "https://linear.app/p1",
     status: { name: "Completed", type: "completed" },
-    lead: { displayName: "Zach" },
+    lead: { displayName: "Brandon" },
     startDate: "2026-09-01",
     targetDate: "2026-09-07",
     completedAt: "2026-09-06T00:00:00Z",
@@ -83,7 +83,7 @@ function pr(overrides: Partial<PullRequest> = {}): PullRequest {
     title: "APO-1",
     url: "https://github.com/apollosproject/repo/pull/1",
     createdAt: "2026-09-01T00:00:00Z",
-    author: { login: "solideo-gloria" },
+    author: { login: "bkraeling" },
     reviews: { nodes: [], pageInfo },
     baseRefName: "main",
     headRefName: "fix/APO-1",
@@ -304,19 +304,19 @@ test("assignment time uses the latest matching assignment before completion", ()
       edges: [
         {
           node: {
-            toAssignee: { displayName: "zach" },
+            toAssignee: { displayName: "brandon" },
             updatedAt: "2026-09-01T00:00:00Z",
           },
         },
         {
           node: {
-            toAssignee: { displayName: "zach" },
+            toAssignee: { displayName: "brandon" },
             updatedAt: "2026-09-04T00:00:00Z",
           },
         },
         {
           node: {
-            toAssignee: { displayName: "zach" },
+            toAssignee: { displayName: "brandon" },
             updatedAt: "2026-09-08T00:00:00Z",
           },
         },
@@ -333,13 +333,13 @@ test("assignment time starts at creation when the ticket was made with its assig
   assert.equal(assignmentDays(issue({ assignee: null, history: { edges: [] } })), null);
   assert.equal(assignmentDays(issue({ completedAt: undefined, history: { edges: [] } })), null);
   assert.equal(assignmentDays(issue({ createdAt: "2026-09-05T18:00:00Z", history: { edges: [] } })), 0.25);
-  const handedOver = issue({ history: { edges: [{ node: { toAssignee: { displayName: "zach" }, updatedAt: "2026-09-05T06:00:00Z" } }] } });
+  const handedOver = issue({ history: { edges: [{ node: { toAssignee: { displayName: "brandon" }, updatedAt: "2026-09-05T06:00:00Z" } }] } });
   assert.equal(assignmentDays(handedOver), 0.75, "a later hand-over still starts the clock");
-  const handedOverAfterDone = issue({ history: { edges: [{ node: { toAssignee: { displayName: "zach" }, updatedAt: "2026-09-20T00:00:00Z" } }] } });
+  const handedOverAfterDone = issue({ history: { edges: [{ node: { toAssignee: { displayName: "brandon" }, updatedAt: "2026-09-20T00:00:00Z" } }] } });
   assert.equal(assignmentDays(handedOverAfterDone), null, "handed over after it was done: unknown, not creation");
   const fromSomeoneElse = issue({ history: { edges: [{ node: { toAssignee: { displayName: "casey" }, updatedAt: "2026-09-03T00:00:00Z" } }] } });
   assert.equal(assignmentDays(fromSomeoneElse), null, "it changed hands but never to the finisher before done: unknown");
-  const metrics = personMetrics("zach", [
+  const metrics = personMetrics("brandon", [
     issue({ createdAt: "2026-09-05T18:00:00Z", history: { edges: [] } }),
     issue({ id: "i2", createdAt: "2026-09-04T22:48:00Z", history: { edges: [] } }),
   ], [], [], window);
@@ -354,7 +354,7 @@ test("person bug cards leave out bugs that belong to a project", () => {
   const inProject = issue({ project: { id: "p1", name: "Big work" } });
   assert.equal(isCardBug(inProject), false);
   assert.equal(isCardBug(issue()), true);
-  const metrics = personMetrics("zach", [inProject, issue()], [], [], window);
+  const metrics = personMetrics("brandon", [inProject, issue()], [], [], window);
   assert.equal(metrics.priority_bugs_fixed, 1);
 });
 test("person bug cards preserve unprioritized counts without widening alerts or regression candidates", () => {
@@ -364,7 +364,7 @@ test("person bug cards preserve unprioritized counts without widening alerts or 
   assert.equal(isCardBug(issue({ priority: 3 })), false);
   assert.equal(isCardBug(issue({ labels: { nodes: [] } })), false);
   assert.equal(
-    personMetrics("zach", [unprioritized, issue()], [], [], window)
+    personMetrics("brandon", [unprioritized, issue()], [], [], window)
       .priority_bugs_fixed,
     2,
   );
@@ -399,7 +399,7 @@ test("support includes only engineers without started lead or member assignments
     targetDate: "2026-08-02",
     members: { nodes: [{ displayName: "michael.neeley" }] },
   });
-  assert.equal(supportSlugs([active], now).includes("zach"), false);
+  assert.equal(supportSlugs([active], now).includes("brandon"), false);
   assert.equal(supportSlugs([active], now).includes("michael"), false);
   assert.equal(supportSlugs([active], now).includes("andy"), false);
   assert.equal(
@@ -412,7 +412,7 @@ test("support includes only engineers without started lead or member assignments
         }),
       ],
       now,
-    ).includes("zach"),
+    ).includes("brandon"),
     true,
   );
 });
@@ -431,14 +431,14 @@ test("CSV formats raw z scores once, without rounding through the API's two deci
 });
 test("person metrics count approval once per PR and never invent missing assignment time", () => {
   const metrics = personMetrics(
-    "zach",
+    "brandon",
     [issue()],
     [
       pr({
         reviews: {
           nodes: [
-            { author: { login: "solideo-gloria" }, state: "APPROVED" },
-            { author: { login: "solideo-gloria" }, state: "APPROVED" },
+            { author: { login: "bkraeling" }, state: "APPROVED" },
+            { author: { login: "bkraeling" }, state: "APPROVED" },
           ],
           pageInfo,
         },
@@ -460,20 +460,20 @@ test("review decision averages use each reviewer's first decision per merged PR,
       { __typename: "ReadyForReviewEvent", createdAt: "2026-09-02T00:00:00Z" },
     ] }, mergedAt: "2026-09-05T00:00:00Z", decisionReviewsComplete: true,
     reviews: { pageInfo, nodes: [
-      review("SOLIDEO-GLORIA", "APPROVED", "2026-09-04T00:00:00Z"),
-      review("solideo-gloria", "CHANGES_REQUESTED", "2026-09-02T12:00:00Z"),
-      review("solideo-gloria", "COMMENTED", "2026-09-02T01:00:00Z"),
-      review("solideo-gloria", "DISMISSED", "2026-09-02T02:00:00Z"),
-      review("solideo-gloria", "PENDING", "2026-09-02T03:00:00Z"),
-      review("solideo-gloria", "APPROVED", "2026-09-01T01:00:00Z"),
-      review("solideo-gloria", "APPROVED", "2026-09-06T00:00:00Z"),
-      review("solideo-gloria", "APPROVED", "invalid"),
+      review("BKRAELING", "APPROVED", "2026-09-04T00:00:00Z"),
+      review("bkraeling", "CHANGES_REQUESTED", "2026-09-02T12:00:00Z"),
+      review("bkraeling", "COMMENTED", "2026-09-02T01:00:00Z"),
+      review("bkraeling", "DISMISSED", "2026-09-02T02:00:00Z"),
+      review("bkraeling", "PENDING", "2026-09-02T03:00:00Z"),
+      review("bkraeling", "APPROVED", "2026-09-01T01:00:00Z"),
+      review("bkraeling", "APPROVED", "2026-09-06T00:00:00Z"),
+      review("bkraeling", "APPROVED", "invalid"),
       review("bot", "APPROVED", "2026-09-02T00:30:00Z", "Bot"),
       review("mary-pr-poppins", "APPROVED", "2026-09-02T00:30:00Z"),
       review("other-author", "APPROVED", "2026-09-02T00:30:00Z"),
     ] },
   });
-  const times = reviewDecisionSeconds([work], "Solideo-Gloria");
+  const times = reviewDecisionSeconds([work], "Bkraeling");
   assert.deepEqual(times, [12 * 3600]);
   for (const login of ["bot", "mary-pr-poppins", "other-author", "absent"])
     assert.deepEqual(reviewDecisionSeconds([work], login), []);
@@ -481,30 +481,30 @@ test("review decision averages use each reviewer's first decision per merged PR,
     { decisionReviewsComplete: undefined }, { readiness: undefined }, { createdAt: "invalid" },
     { createdAt: "2026-09-03T00:00:00Z" }, { mergedAt: "invalid" },
     { mergedAt: "2026-09-01T00:00:00Z" },
-  ]) assert.deepEqual(reviewDecisionSeconds([{ ...work, ...overrides }], "solideo-gloria"), []);
+  ]) assert.deepEqual(reviewDecisionSeconds([{ ...work, ...overrides }], "bkraeling"), []);
   const second = { ...work, readiness: { nodes: [] }, reviews: { pageInfo, nodes: work.reviews.nodes.slice(0, 2) } };
-  const metrics = personMetrics("zach", [], [work, second], [], window);
+  const metrics = personMetrics("brandon", [], [work, second], [], window);
   assert.equal(metrics.avg_review_decision_time, 1);
   assert.equal(metricDisplay("avg_review_decision_time", metrics.avg_review_decision_time), "1.0d");
   assert.equal(metricDisplay("avg_review_decision_time", 0.5), "12.0h");
   assert.equal(metricDisplay("avg_review_decision_time", 0), "0.0h");
   assert.equal(metricDisplay("avg_review_decision_time", null), "n/a");
-  assert.equal(personMetrics("zach", [], [], [], window).avg_review_decision_time, null);
+  assert.equal(personMetrics("brandon", [], [], [], window).avg_review_decision_time, null);
   assert.deepEqual(reviewDecisionSeconds([{ ...work, reviews: { pageInfo, nodes: [
-    review("solideo-gloria", "CHANGES_REQUESTED", "2026-09-02T00:00:00Z"),
-  ] } }], "solideo-gloria"), [0]);
+    review("bkraeling", "CHANGES_REQUESTED", "2026-09-02T00:00:00Z"),
+  ] } }], "bkraeling"), [0]);
 });
 test("project contributors come from completed issues and exclude leads", () => {
   const rows = teamRows(
     [issue()],
     [],
     [project()],
-    new Map([["p1", new Set(["zach", "michael.neeley"])]]),
+    new Map([["p1", new Set(["brandon", "michael.neeley"])]]),
     window,
   );
-  assert.equal(rows.find((r) => r.slug === "zach")?.project_lead_weeks, 1);
+  assert.equal(rows.find((r) => r.slug === "brandon")?.project_lead_weeks, 1);
   assert.equal(
-    rows.find((r) => r.slug === "zach")?.project_contributor_weeks,
+    rows.find((r) => r.slug === "brandon")?.project_contributor_weeks,
     0,
   );
   assert.equal(
@@ -852,7 +852,7 @@ test("regression analysis parses deleted old-file lines, merges scores, and excl
   const candidate = {
     url: "https://github.com/org/repo/pull/1",
     merged_at: "2026-09-01T00:00:00Z",
-    author: "solideo-gloria",
+    author: "bkraeling",
     reviewers: ["redreceipt"],
     line_count: 2,
     score: 1,
@@ -869,11 +869,11 @@ test("regression analysis parses deleted old-file lines, merges scores, and excl
   assert.equal(record.complete, false);
   const metrics = regressionMetrics(
     [record],
-    { zach: { prs_merged: 4, prs_reviewed: 0 } },
+    { brandon: { prs_merged: 4, prs_reviewed: 0 } },
     window,
     false,
   );
-  assert.equal(metrics.find((m) => m.slug === "zach")?.rate, 25);
+  assert.equal(metrics.find((m) => m.slug === "brandon")?.rate, 25);
 });
 test("PTO calendar rejects SSRF and observes exclusive all-day end dates", () => {
   assert.throws(() =>
@@ -888,7 +888,7 @@ test("PTO calendar rejects SSRF and observes exclusive all-day end dates", () =>
     "https:",
   );
   const events = parseCalendar(
-    "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Zach OOO\r\nDTSTART;VALUE=DATE:20260901\r\nDTEND;VALUE=DATE:20260903\r\nEND:VEVENT\r\nEND:VCALENDAR",
+    "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Brandon OOO\r\nDTSTART;VALUE=DATE:20260901\r\nDTEND;VALUE=DATE:20260903\r\nEND:VEVENT\r\nEND:VCALENDAR",
   );
   assert.equal(events[0].start, "2026-09-01");
   assert.equal(events[0].end, "2026-09-02");

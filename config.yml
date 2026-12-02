@@ -59,11 +59,6 @@ people:
     slack_id: U025403GG
     linear_username: gerry
     github_username: hellogerard
-  zach:
-    team: engineering
-    slack_id: U0BLNNPAB
-    linear_username: zach
-    github_username: solideo-gloria
   david:
     team: unassigned
     slack_id: U02GM64LC
