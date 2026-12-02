@@ -2,11 +2,10 @@ import { Fragment, Suspense, type CSSProperties } from "react";
 import Link from "next/link";
 import { Heading, Loading, Unavailable } from "@/components/dashboard";
 import { LongPressCards } from "@/components/long-press";
-import { engineers, personName, slugFor, normalize, priorityLabels } from "@/lib/config";
+import { engineers, personName, slugFor, priorityLabels } from "@/lib/config";
 import { inactive, done, blocked } from "@/lib/metrics";
 import { projectDashboard } from "@/lib/reports";
-import { ptoCalendar } from "@/lib/pto";
-import { readSnapshot } from "@/lib/cache";
+import { currentPTO, ptoOwner } from "@/lib/pto";
 import { DAY, date, timeWindow } from "@/lib/window";
 export const metadata = { title: "Projects" };
 const health: Record<string, string> = { onTrack: "On track", atRisk: "At risk", offTrack: "Off track" };
@@ -47,20 +46,7 @@ function ProjectPriority({ label = "No priority" }: { label?: string }) {
   );
 }
 export async function Timeline() {
-  const data = await Promise.all([
-    projectDashboard(),
-    readSnapshot<Awaited<ReturnType<typeof ptoCalendar>>>("pto", 900).then(
-      (cached) =>
-        cached ||
-        (process.env.VERCEL_ENV
-          ? {
-              configured: !!process.env.RIPPLING_PTO_CALENDAR_URL,
-              available: false,
-              events: [],
-            }
-          : ptoCalendar()),
-    ),
-  ]).catch(() => null);
+  const data = await Promise.all([projectDashboard(), currentPTO()]).catch(() => null);
   if (!data) return <Unavailable name="Projects" />;
   const [projects, calendar] = data;
   const today = Date.parse(timeWindow().before.slice(0, 10)),
@@ -136,21 +122,9 @@ export async function Timeline() {
           ];
         });
       const ooo = calendar.events.flatMap((event, i) => {
-        const matches = engineers.filter(
-          (person) =>
-            normalize(event.summary).startsWith(
-              normalize(personName(person)),
-            ) ||
-            event.summary.split(/\s/)[0].toLowerCase() === person.toLowerCase(),
-        );
         const a = Date.parse(event.start),
           b = Date.parse(event.end);
-        if (
-          matches.length !== 1 ||
-          matches[0] !== slug ||
-          b < start ||
-          a >= end
-        )
+        if (ptoOwner(event, engineers) !== slug || b < start || a >= end)
           return [];
         return [
           {

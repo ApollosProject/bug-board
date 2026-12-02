@@ -1,4 +1,6 @@
 import ical from "node-ical";
+import { readSnapshot } from "./cache";
+import { normalize, personName } from "./config";
 import { DAY, date } from "./window";
 export type PTO = {
   summary: string;
@@ -64,6 +66,20 @@ export function parseCalendar(
       },
     ];
   });
+}
+// An event belongs to a person when its summary starts with their name or slug and matches no other candidate.
+export const ptoOwner = (event: PTO, candidates: string[]) => {
+  const matches = candidates.filter((slug) =>
+    normalize(event.summary).startsWith(normalize(personName(slug))) ||
+    event.summary.split(/\s/)[0].toLowerCase() === slug.toLowerCase());
+  return matches.length === 1 ? matches[0] : null;
+};
+// Deployed pages read the Cron snapshot; local development reads the feed directly.
+export async function currentPTO() {
+  return (await readSnapshot<Awaited<ReturnType<typeof ptoCalendar>>>("pto", 900)) ||
+    (process.env.VERCEL_ENV
+      ? { configured: !!process.env.RIPPLING_PTO_CALENDAR_URL, available: false, events: [] as PTO[] }
+      : ptoCalendar());
 }
 export async function ptoCalendar() {
   const value = process.env.RIPPLING_PTO_CALENDAR_URL;
