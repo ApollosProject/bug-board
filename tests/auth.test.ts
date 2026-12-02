@@ -24,12 +24,12 @@ test("API requires configuration and accepts both constant-time key headers", ()
   try {
     delete process.env.BUG_BOARD_API_KEY;
     assert.equal(
-      apiKeyError(new Request("http://localhost/api/team/zach"))?.status,
+      apiKeyError(new Request("http://localhost/api/team/brandon"))?.status,
       503,
     );
     process.env.BUG_BOARD_API_KEY = "local-test-key";
     assert.equal(
-      apiKeyError(new Request("http://localhost/api/team/zach"))?.status,
+      apiKeyError(new Request("http://localhost/api/team/brandon"))?.status,
       401,
     );
     for (const headers of [
@@ -37,7 +37,7 @@ test("API requires configuration and accepts both constant-time key headers", ()
       new Headers({ "X-API-Key": "local-test-key" }),
     ])
       assert.equal(
-        apiKeyError(new Request("http://localhost/api/team/zach", { headers })),
+        apiKeyError(new Request("http://localhost/api/team/brandon", { headers })),
         undefined,
       );
     assert.equal(equal("same", "same"), true);
@@ -121,7 +121,7 @@ test("OAuth fails closed, protects unknown APIs and resources, and separates coo
           .get("x-middleware-rewrite")
           ?.includes("/signin"),
       );
-    for (const path of ["/api/team/zach", "/api/cron/metrics", "/api/cron/reviews", "/healthz", "/team/stats"])
+    for (const path of ["/api/team/brandon", "/api/cron/metrics", "/api/cron/reviews", "/healthz", "/team/stats"])
       assert.equal(
         (
           await proxy(new NextRequest(`http://localhost:3000${path}`))

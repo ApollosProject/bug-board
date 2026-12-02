@@ -45,12 +45,12 @@ test("review and DAG filters use URL state", async ({
   await app.open("/reviews");
   await screen
     .getByLabel("Author", { exact: true })
-    .selectOption({ value: "zach" });
+    .selectOption({ value: "brandon" });
   await screen
     .getByLabel("Reviewer", { exact: true })
     .selectOption({ value: "michael" });
   await screen.getByRole("button", "Filter reviews").tap();
-  await expect(browser).toHaveURL(/author=zach.*reviewer=michael/);
+  await expect(browser).toHaveURL(/author=brandon.*reviewer=michael/);
   const reviewer = screen.getByLabel("Reviewer", { exact: true });
   const approved = screen.getByLabel("Include approved", { exact: true });
   await approved.tap();
@@ -101,7 +101,7 @@ test("mobile navigation stays usable", async ({ app, browser, screen }) => {
       document.querySelector(".site-header nav")!.append(form);
       return document.documentElement.scrollWidth <= innerWidth;
     })).toBe(true);
-    for (const path of ["/", "/team", "/team/zach", "/reviews", "/apps", "/projects", "/dags", "/churches", "/churches/example", "/missing-page"]) {
+    for (const path of ["/", "/team", "/team/brandon", "/reviews", "/apps", "/projects", "/dags", "/churches", "/churches/example", "/missing-page"]) {
       await app.open(path);
       await expect(screen.getByRole("heading", { level: 1 })).toBeVisible();
       expect(
@@ -148,7 +148,7 @@ test("health and team stats are public, API and cron remain closed without authe
   const stats = await fetch(new URL("/team/stats", app.baseUrl));
   expect([200, 503]).toContain(stats.status);
   expect(stats.headers.get("content-type")).toContain("application/json");
-  for (const path of ["/api/team/zach", "/api/cron/metrics"]) {
+  for (const path of ["/api/team/brandon", "/api/cron/metrics"]) {
     const response = await fetch(new URL(path, app.baseUrl));
     expect([401, 503]).toContain(response.status);
     expect(response.headers.get("content-type")).toContain("application/json");
@@ -173,10 +173,10 @@ test("review filters stay in sync after Back and reload", async ({
   const reviewer = screen.getByLabel("Reviewer", { exact: true });
   await screen
     .getByLabel("Author", { exact: true })
-    .selectOption({ value: "zach" });
+    .selectOption({ value: "brandon" });
   await reviewer.selectOption({ value: "michael" });
   await screen.getByRole("button", "Filter reviews").tap();
-  await expect(browser).toHaveURL(/author=zach/);
+  await expect(browser).toHaveURL(/author=brandon/);
   await browser.back();
   await expect(browser).toHaveURL(/author=&reviewer=&approved=1/);
   await expect(reviewer).toHaveValue("");

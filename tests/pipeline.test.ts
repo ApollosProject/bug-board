@@ -20,7 +20,7 @@ function issue(overrides: Partial<Issue> = {}): Issue {
   return {
     id: "i", identifier: "APO-1", number: 1, title: "Work", url: "https://linear.app/i",
     createdAt: "2026-09-01T00:00:00Z", updatedAt: "2026-09-07T23:59:00Z",
-    priority: 2, assignee: { name: "zach" }, project: { id: "p", name: "Project" },
+    priority: 2, assignee: { name: "brandon" }, project: { id: "p", name: "Project" },
     labels: { nodes: [] }, state: dev, ...overrides,
   };
 }
@@ -28,7 +28,7 @@ function pr(overrides: Partial<PullRequest> = {}): PullRequest {
   return {
     id: "pr", number: 1, title: "PR", url: "https://github.com/a/b/pull/1",
     createdAt: "2026-09-01T00:00:00Z", mergedAt: "2026-09-07T00:00:00Z",
-    author: { login: "solideo-gloria" }, reviews: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
+    author: { login: "bkraeling" }, reviews: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
     readiness: { nodes: [] }, additions: 1, deletions: 0, baseRefName: "main", headRefName: "work",
     mergeable: "MERGEABLE", reviewDecision: "APPROVED", statusCheckRollup: { state: "SUCCESS" },
     repository: { nameWithOwner: "a/b", defaultBranchRef: { name: "main" } }, reviewRequests: { nodes: [] },
@@ -117,7 +117,7 @@ test("time until Done starts at each status's latest entry; public stats keep on
     Medium: { median_hours: 10, p85_hours: 10, samples: 1 },
   });
   // Served without auth: nothing that names an issue, person, or link.
-  assert.doesNotMatch(JSON.stringify(stats), /APO-|Secret|linear\.app|github\.com|zach|solideo/i);
+  assert.doesNotMatch(JSON.stringify(stats), /APO-|Secret|linear\.app|github\.com|brandon|bkraeling/i);
 });
 test("reopened work does not count its previous completed interval as active work", () => {
   const work = issue({ state: done, completedAt: "2026-09-07T00:00:00Z", history: { edges: [
@@ -159,7 +159,7 @@ test("first review starts when a draft is ready, ignores bots/self/pending, and 
   const work = pr({ firstHumanReviewAt: "2026-09-03T01:00:00Z", readiness: { nodes: [{ __typename: "ReadyForReviewEvent", createdAt: "2026-09-03T00:00:00Z" }] },
     reviews: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [
       { author: { login: "bot", __typename: "Bot" }, state: "APPROVED", submittedAt: "2026-09-03T00:05:00Z" },
-      { author: { login: "solideo-gloria" }, state: "COMMENTED", submittedAt: "2026-09-03T00:10:00Z" },
+      { author: { login: "bkraeling" }, state: "COMMENTED", submittedAt: "2026-09-03T00:10:00Z" },
       { author: { login: "human" }, state: "PENDING", submittedAt: "2026-09-03T00:15:00Z" },
       { author: { login: "human" }, state: "COMMENTED", submittedAt: "2026-09-03T01:00:00Z" },
       { author: { login: "human" }, state: "CHANGES_REQUESTED", submittedAt: "2026-09-04T00:00:00Z" },
@@ -213,7 +213,7 @@ test("delivery separates automated feedback from human decisions and times head-
     reviews: { nodes: [
       review("mary-pr-poppins", "APPROVED", "2026-09-01T10:20:00Z"),
       review("hellogerard", "COMMENTED", "2026-09-01T10:30:00Z"),
-      review("solideo-gloria", "APPROVED", "2026-09-01T10:40:00Z"),
+      review("bkraeling", "APPROVED", "2026-09-01T10:40:00Z"),
       review("vinnyjth", "CHANGES_REQUESTED", "2026-09-01T11:00:00Z"),
     ] },
     // The draft's CI verdict landed before ready, so feedback was already waiting; skipped runs never count.

@@ -13,9 +13,9 @@ test("populated team metrics, person work, and CSV export", async ({
     await expect(screen.getByRole("region", region).getByRole("table")).toBeVisible();
   await expect(screen.getByRole("heading", /Approved but unmerged/)).toBeVisible();
   await app.screenshot("populated-pipeline");
-  await screen.getByRole("link", "Zach", { exact: true }).tap();
+  await screen.getByRole("link", "Brandon", { exact: true }).tap();
   await expect(
-    screen.getByRole("heading", "Zach", { exact: true }),
+    screen.getByRole("heading", "Brandon", { exact: true }),
   ).toBeVisible();
   await expect(screen.getByRole("heading", /Delivery/)).toBeVisible();
   await app.screenshot("populated-person");
@@ -27,12 +27,12 @@ test("populated team metrics, person work, and CSV export", async ({
   expect(csv.status).toBe(200);
   expect(await csv.text()).toContain("project_contributor_weeks");
   if (process.env.E2E_API_KEY) {
-    const response = await fetch(new URL("/api/team/zach", app.baseUrl), {
+    const response = await fetch(new URL("/api/team/brandon", app.baseUrl), {
       headers: { Authorization: `Bearer ${process.env.E2E_API_KEY}` },
     });
     expect(response.status).toBe(200);
     const json = await response.json();
-    expect(json.person.slug).toBe("zach");
+    expect(json.person.slug).toBe("brandon");
     expect(json.metrics.prs_merged.value).toEqual(expect.any(Number));
   }
   await expect(browser).toHaveURL(/everyone=1/);
@@ -40,7 +40,7 @@ test("populated team metrics, person work, and CSV export", async ({
 test("populated mobile cards and issue lists stay readable", async ({ app, browser, screen }) => {
   for (const width of [320, 390]) {
     await browser.setViewport({ width, height: 844 });
-    await app.open("/team/zach");
+    await app.open("/team/brandon");
     await expect(screen.getByRole("heading", /Delivery/)).toBeVisible();
     await expect(browser.locator(".metric-value").first()).toBeVisible();
     for (const summary of await browser.locator("main details > summary").all()) {

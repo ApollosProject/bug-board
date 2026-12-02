@@ -555,10 +555,10 @@ test("first-review pagination skips bot/self reviews and stops at the first huma
       assert.match(body.query, /READY_FOR_REVIEW_EVENT, CONVERT_TO_DRAFT_EVENT/);
       return Response.json({ data: { search: {
         issueCount: 1, pageInfo: pageInfo(), nodes: [{
-          id: "pr", author: { login: "solideo-gloria" }, createdAt: "2026-09-01T00:00:00Z",
+          id: "pr", author: { login: "bkraeling" }, createdAt: "2026-09-01T00:00:00Z",
           mergedAt: "2026-09-01T12:00:00Z", readiness: { nodes: [] }, reviews: { nodes: [], pageInfo: pageInfo() },
           firstReviews: { nodes: [review("bot", "2026-09-01T00:01:00Z", "Bot"),
-            review("solideo-gloria", "2026-09-01T00:02:00Z")], pageInfo: pageInfo(true, "bots") },
+            review("bkraeling", "2026-09-01T00:02:00Z")], pageInfo: pageInfo(true, "bots") },
         }],
       } } });
     };
@@ -605,10 +605,10 @@ test("reports use Redis beyond Next's size limit and retain compact stage totals
   let calls = 0, shipped = 0, clock = Date.parse("2026-10-07T12:00:00Z");
   t.mock.method(Date, "now", () => clock);
   const todo = { id: "todo", name: "Todo", type: "unstarted" }, done = { id: "done", name: "Done", type: "completed" };
-  const assignment = { node: { toAssignee: { displayName: "zach" }, updatedAt: "2026-09-02T00:00:00Z" } };
+  const assignment = { node: { toAssignee: { displayName: "brandon" }, updatedAt: "2026-09-02T00:00:00Z" } };
   const issue = { id: "i", identifier: "APO-1", title: "x".repeat(2100000), createdAt: "2026-09-01T00:00:00Z",
     updatedAt: "2026-09-03T00:00:00Z", completedAt: "2026-09-03T00:00:00Z", state: done,
-    assignee: { displayName: "zach" }, project: null, priority: 2, labels: { nodes: [] } };
+    assignee: { displayName: "brandon" }, project: null, priority: 2, labels: { nodes: [] } };
   try {
     for (const name of names) delete process.env[name];
     process.env.LINEAR_API_KEY = process.env.GITHUB_TOKEN = "fixture-key";
@@ -677,9 +677,9 @@ test("reports use Redis beyond Next's size limit and retain compact stage totals
         { ...issue, labels: { nodes: [{ name: "Bug" }] } },
         { ...issue, id: "older", completedAt: "2026-08-20T00:00:00Z" },
       ], prs: [
-        { id: "recent", mergedAt: "2026-09-03T00:00:00Z", author: { login: "solideo-gloria" }, reviews: { nodes: [] } },
-        { id: "old", mergedAt: "2026-08-20T00:00:00Z", author: { login: "solideo-gloria" }, reviews: { nodes: [] } },
-      ], projects: [project], members: { project: ["zach"] },
+        { id: "recent", mergedAt: "2026-09-03T00:00:00Z", author: { login: "bkraeling" }, reviews: { nodes: [] } },
+        { id: "old", mergedAt: "2026-08-20T00:00:00Z", author: { login: "bkraeling" }, reviews: { nodes: [] } },
+      ], projects: [project], members: { project: ["brandon"] },
     }, 900);
     const beforePresets = calls;
     for (const days of ["1", "7"]) {
@@ -687,10 +687,10 @@ test("reports use Redis beyond Next's size limit and retain compact stage totals
       assert.equal(short.completed.length, 1);
       assert.equal(short.prs.length, 1);
       assert.equal(short.window.before, new Date(anchor).toISOString());
-      const zach = short.rows.find((row) => row.slug === "zach")!;
-      assert.equal(zach.prs_merged, 1);
-      assert.equal(zach.high_issues, 1);
-      assert.equal(zach.project_contributor_weeks, 1);
+      const brandon = short.rows.find((row) => row.slug === "brandon")!;
+      assert.equal(brandon.prs_merged, 1);
+      assert.equal(brandon.high_issues, 1);
+      assert.equal(brandon.project_contributor_weeks, 1);
     }
     assert.equal(calls, beforePresets, "Preset changes must not query GitHub or Linear");
     records.delete([...records.keys()].find((key) => key.endsWith(":metrics"))!);
@@ -715,7 +715,7 @@ test("merged PR delivery timing is fetched once in bounded batches, cached, and 
   let fail = false;
   t.mock.method(console, "warn", () => {});
   const pr = (id: string) => ({ id, url: `https://github.com/a/b/pull/${id}`, createdAt: "2026-10-01T00:00:00Z",
-    mergedAt: new Date().toISOString(), readiness: { nodes: [] }, author: { login: "solideo-gloria" } }) as unknown as PullRequest;
+    mergedAt: new Date().toISOString(), readiness: { nodes: [] }, author: { login: "bkraeling" } }) as unknown as PullRequest;
   try {
     for (const name of names) delete process.env[name];
     process.env.GITHUB_TOKEN = "fixture-key";

@@ -37,7 +37,7 @@ test("review Cron publishes one complete snapshot for all queue variants; page r
   const pr = (id: string, reviewDecision: string): PullRequest => ({
     id, number: Number(id), title: `PR ${id}`, url: `https://github.com/apollosproject/apollos-platforms/pull/${id}`,
     createdAt: "2026-10-10T00:00:00Z", updatedAt: "2026-10-11T00:00:00Z",
-    author: { login: "solideo-gloria" }, readiness: { nodes: [] },
+    author: { login: "bkraeling" }, readiness: { nodes: [] },
     baseRefName: "main", headRefName: "fix", additions: 1, deletions: 0,
     mergeable: "MERGEABLE", reviewDecision, statusCheckRollup: null,
     repository: { nameWithOwner: "apollosproject/apollos-platforms", defaultBranchRef: { name: "main" } },

@@ -16,7 +16,7 @@ const issue = (index: number, title = `Stale issue ${index}`): Issue => ({
   priority: 3,
   createdAt: "2026-01-01T00:00:00Z",
   updatedAt: "2026-01-01T00:00:00Z",
-  assignee: { displayName: "zach", name: "zach" },
+  assignee: { displayName: "brandon", name: "brandon" },
   project: null,
   state: { name: "Todo", type: "unstarted" },
   labels: { nodes: [] },
@@ -31,7 +31,7 @@ function row(number: number, priority: number | null, overrides: Partial<PullReq
     createdAt: "2026-10-01T00:00:00Z",
     updatedAt: "2026-10-13T12:00:00Z",
     timelineCount: { totalCount: 2 },
-    author: { login: "solideo-gloria" },
+    author: { login: "bkraeling" },
     headRefName: `fix/APO-${number}`,
     additions: 5_000,
     deletions: 0,
@@ -152,7 +152,7 @@ test("Slack digests preserve complete lines and claim delivery per part", async 
       ];
       const message = (await staleMessage())!;
       assert.match(message, /\*Stale Open Issues\*/);
-      assert.match(message, /<@U0BLNNPAB> \(avg completion: n\/a, last 30d\):/);
+      assert.match(message, /<@U3V0GB3T8> \(avg completion: n\/a, last 30d\):/);
       for (const title of ["Standalone stale", "Standalone merged", "Standalone parked", "Top-level null parent"])
         assert.ok(message.includes(`|${title}>`), title);
       for (const title of ["Project stale", "Standalone recent", "Standalone unassigned", "Standalone outside engineering", "Stale sub-issue"])
@@ -177,7 +177,7 @@ test("Slack digests preserve complete lines and claim delivery per part", async 
       }] } }];
       const message = (await staleMessage())!;
       assert.ok(message.includes("<@U01865757S9> (avg review decision: 6.0h, last 30d):"));
-      assert.ok(message.includes("<@U0BLNNPAB> (avg completion: 3.0d, last 30d):"));
+      assert.ok(message.includes("<@U3V0GB3T8> (avg completion: 3.0d, last 30d):"));
       report = null;
       const unavailable = (await staleMessage())!;
       assert.ok(unavailable.includes("(avg review decision: n/a, last 30d)"));
@@ -227,7 +227,7 @@ test("Slack digests preserve complete lines and claim delivery per part", async 
       // A second PR waiting on the same person must not duplicate their mention.
       prs.push({ ...prs[0], id: "duplicate-pr", number: 100, url: "https://github.com/apollosproject/apollos-platforms/pull/100" });
       issues = cases.map(({ issue: i }) => ({
-        ...i!, assignee: { name: "zach", displayName: "zach" },
+        ...i!, assignee: { name: "brandon", displayName: "brandon" },
         slaBreachesAt: old, labels: { nodes: [{ name: "Bug" }] },
       }));
       issues.find((i) => i.number === 31)!.slaHighRiskAt = old;
@@ -237,7 +237,7 @@ test("Slack digests preserve complete lines and claim delivery per part", async 
       assert.match(message, /\*At Risk\*/);
       for (const i of issues) {
         const line = message.split("\n").find((line) => line.includes(`<${i.url}|`))!;
-        assert.ok(line.includes("<@U0BLNNPAB>"), "Keep the assignee");
+        assert.ok(line.includes("<@U3V0GB3T8>"), "Keep the assignee");
         assert.equal(line.includes("Review requested:"), [20, 21, 31].includes(i.number), i.identifier);
         assert.equal((line.match(/<@U01865757S9>/g) || []).length, [20, 21, 31].includes(i.number) ? 1 : 0, "Mention each eligible reviewer once");
         if (i.number === 20)
@@ -253,19 +253,19 @@ test("Slack digests preserve complete lines and claim delivery per part", async 
         { ...issue(40), assignee: { name: "Medic", displayName: "medic" } },
         { ...issue(41), assignee: { name: "Metametic" } },
         { ...issue(42), assignee: { displayName: "Outside <@U123> & team | `name`" } },
-        { ...issue(43), assignee: { name: "zach", displayName: "zach" } },
+        { ...issue(43), assignee: { name: "brandon", displayName: "brandon" } },
         { ...issue(44), assignee: null },
         { ...issue(45), assignee: null, delegate: { name: "Medic", displayName: "medic" } },
       ].map((i) => ({ ...i, priority: 2, slaBreachesAt: overdue, labels: { nodes: [{ name: "Bug" }] } }));
-      const slackId = people.zach.slack_id;
-      people.zach.slack_id = "";
+      const slackId = people.brandon.slack_id;
+      people.brandon.slack_id = "";
       try {
         const message = (await priorityMessage())!;
         const lines = issues.map((i) => message.split("\n").find((line) => line.includes(`<${i.url}|`))!);
         assert.ok(lines[0].endsWith(", medic)"));
         assert.ok(lines[1].endsWith(", Metametic)"));
         assert.ok(lines[2].endsWith(", Outside &lt;@U123&gt; &amp; team - -name-)"));
-        assert.ok(lines[3].endsWith(", zach)"));
+        assert.ok(lines[3].endsWith(", brandon)"));
         assert.ok(!lines[4].includes("Assignee"));
         assert.ok(lines[5].endsWith(", medic)"), "Show the delegated agent");
         assert.ok(!message.includes("No Assignee"));
@@ -273,7 +273,7 @@ test("Slack digests preserve complete lines and claim delivery per part", async 
         assert.ok(unassigned.includes(issues[4].url));
         for (const i of issues.filter((_, n) => n !== 4)) assert.ok(!unassigned.includes(i.url));
       } finally {
-        people.zach.slack_id = slackId;
+        people.brandon.slack_id = slackId;
       }
     });
     await t.test("large digests deliver every issue and the footer without breaking links", async () => {
