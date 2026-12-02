@@ -13,7 +13,7 @@ export async function proxy(request: NextRequest) {
     "/static/og-image.png",
   ].includes(path);
   const apiRoute =
-    /^\/api\/team\/[^/]+$/.test(path) ||
+    /^\/api\/(team|issues)\/[^/]+$/.test(path) ||
     refreshJobs.some((job) => path === `/api/cron/${job}`);
   if (publicRoute || apiRoute || !oauthEnabled()) return NextResponse.next();
   if (!authConfigured())

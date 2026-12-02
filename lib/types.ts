@@ -43,6 +43,8 @@ export type Issue = {
   needs?: { nodes: { id: string }[] };
   releases?: { nodes: { completedAt: string | null; pipeline: { isProduction: boolean } | null }[] };
   stageDurations?: { state: IssueState; seconds: number }[] | null;
+  // Completed issues: seconds from the latest entry into each status (by type:name) to completion.
+  stageToDone?: Record<string, number> | null;
   stageEnteredAt?: string | null;
   history?: {
     edges: { node: {

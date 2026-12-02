@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   approvalAge, compactOpenIssues, customerImpact, duration, durationStats, feedbackSeconds,
-  firstReviewSeconds, issueStageTimes, mergeBlocker, mergeToProduction, recovery, stageSummary,
+  firstReviewSeconds, issueStageTimes, mergeBlocker, mergeToProduction, recovery, remainingTime, stageSummary,
   teamIssue, teamPR,
 } from "../lib/pipeline";
 import { deliveryFacts, humanReview, prCounts, type DeliveryNode } from "../lib/github";
@@ -86,6 +86,29 @@ test("compact open snapshots discard timelines but keep a clock that ages after 
   assert.equal(stageSummary([], [compact], now).rows[0].oldest[0].seconds, 6 * day);
   assert.equal(stageSummary([], [compact], now + day * 1000).rows[0].oldest[0].seconds, 7 * day);
   assert.equal(compactOpenIssues([issue()])[0].stageEnteredAt, null);
+});
+test("time until Done starts at each status's latest entry and is conditioned on the current wait", () => {
+  const work = issue({ state: done, completedAt: "2026-09-07T00:00:00Z", history: { edges: [
+    transition(review, done, "2026-09-07T00:00:00Z"),
+    transition(dev, review, "2026-09-06T00:00:00Z"),
+    transition(review, dev, "2026-09-05T00:00:00Z"),
+    transition(dev, review, "2026-09-04T00:00:00Z"),
+    transition(todo, dev, "2026-09-02T00:00:00Z"),
+  ] } });
+  assert.deepEqual(issueStageTimes(work, now)?.untilEnd, {
+    "unstarted:Todo": 6 * day, "started:In Progress": 2 * day, "started:In Review": day,
+  });
+  const finished = (priority: number, hours: number) =>
+    issue({ priority, state: done, stageToDone: { "started:In Review": hours * 3600 } });
+  const waiting = issue({ priority: 1, state: review, stageEnteredAt: new Date(now - 10 * 3600000).toISOString() });
+  // Work that was already Done within 10 hours of entering review can't describe this issue.
+  const urgent = [5, 12, 14, 16, 20, 30].map((hours) => finished(1, hours));
+  assert.deepEqual(remainingTime(waiting, urgent, now), { age: 10 * 3600, samePriority: true, count: 5, median: 6 * 3600, p85: 20 * 3600 });
+  const mixed = remainingTime(waiting, [...urgent.slice(0, 3), finished(3, 40), finished(3, 70)], now);
+  assert.deepEqual(mixed && { samePriority: mixed.samePriority, count: mixed.count, p85: mixed.p85 },
+    { samePriority: false, count: 4, p85: 60 * 3600 });
+  assert.equal(remainingTime({ ...waiting, stageEnteredAt: null }, urgent, now), null);
+  assert.equal(remainingTime({ ...waiting, state: done }, urgent, now), null);
 });
 test("reopened work does not count its previous completed interval as active work", () => {
   const work = issue({ state: done, completedAt: "2026-09-07T00:00:00Z", history: { edges: [

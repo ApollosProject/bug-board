@@ -145,7 +145,7 @@ test("health is public, API and cron remain closed without authentication", { ta
   const health = await fetch(new URL("/healthz", app.baseUrl));
   expect(health.status).toBe(200);
   expect(await health.json()).toEqual({ status: "ok" });
-  for (const path of ["/api/team/zach", "/api/cron/metrics"]) {
+  for (const path of ["/api/team/zach", "/api/issues/APO-1", "/api/cron/metrics"]) {
     const response = await fetch(new URL(path, app.baseUrl));
     expect([401, 503]).toContain(response.status);
     expect(response.headers.get("content-type")).toContain("application/json");

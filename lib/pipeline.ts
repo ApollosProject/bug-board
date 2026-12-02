@@ -31,6 +31,9 @@ export function issueStageTimes(issue: Issue, now = Date.now()) {
   let state = events.length ? events[0].fromState : issue.state;
   if (!state) return null;
   const totals = new Map<string, { state: IssueState; seconds: number }>();
+  // Latest entry into each active status, keyed by label like stageSummary.
+  const entered = new Map<string, number>();
+  if (active(state)) entered.set(stageKey(state), start);
   const add = (until: number) => {
     if (state && active(state)) {
       const key = stateKey(state), previous = totals.get(key)?.seconds || 0;
@@ -45,10 +48,12 @@ export function issueStageTimes(issue: Issue, now = Date.now()) {
     add(at);
     state = event.toState;
     start = at;
+    if (active(state)) entered.set(stageKey(state), start);
   }
   if (stateKey(state) !== stateKey(issue.state)) return null;
   add(end);
-  return { totals, age: (end - start) / 1000, enteredAt: start };
+  const untilEnd = Object.fromEntries([...entered].map(([key, at]) => [key, (end - at) / 1000]));
+  return { totals, untilEnd, age: (end - start) / 1000, enteredAt: start };
 }
 export function compactOpenIssues(issues: Issue[]) {
   return issues.map((issue) => {
@@ -106,6 +111,21 @@ export function stageSummary(completed: Issue[], open: Issue[], now = Date.now()
       oldest: items.sort((a, b) => (b.seconds ?? -1) - (a.seconds ?? -1)).slice(0, 5),
     })),
   };
+}
+
+// Calendar time left until Done, from completed issues that had already spent at least as long
+// since entering this status. Same-priority work is used when it has enough samples.
+export function remainingTime(issue: Issue, completed: Issue[], now = Date.now()) {
+  const entered = Date.parse(issue.stageEnteredAt || "");
+  if (!active(issue.state) || !Number.isFinite(entered) || entered > now) return null;
+  const age = (now - entered) / 1000, key = stageKey(issue.state);
+  const left = (issues: Issue[]) => issues.flatMap((done) => {
+    const total = done.stageToDone?.[key];
+    return total !== undefined && total >= age ? [total - age] : [];
+  });
+  const same = left(completed.filter((done) => done.priority === issue.priority));
+  const samePriority = same.length >= 5;
+  return { age, samePriority, ...durationStats(samePriority ? same : left(completed)) };
 }
 
 export function firstReviewSeconds(pr: PullRequest) {

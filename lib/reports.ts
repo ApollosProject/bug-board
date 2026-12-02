@@ -8,6 +8,7 @@ import {
   done,
   inactive,
   isCardBug,
+  isPriorityBug,
   linearListUrl,
   metricDisplay,
   metricLabels,
@@ -20,11 +21,16 @@ import {
   type TeamKey,
   type TeamRow,
 } from "./metrics";
-import { engineers, people, personName, slugFor, normalize } from "./config";
-import { DAY, inWindow, param, timeWindow } from "./window";
+import { engineers, people, personName, priorityLabels, slugFor, normalize } from "./config";
+import { DAY, date, inWindow, param, timeWindow } from "./window";
 import type { Issue, Project, PullRequest, Search, Window } from "./types";
-import { regressionDashboard } from "./regressions";
-import { compactOpenIssues, issueStageTimes, teamPR } from "./pipeline";
+import { fixingURLs, parsePR, regressionDashboard } from "./regressions";
+import {
+  approvalAge, compactOpenIssues, duration, durationStats, feedbackSeconds, issueStageTimes, mergeBlocker,
+  mergeToProduction, productionAt, recovery, remainingTime, stageSummary, teamPR,
+} from "./pipeline";
+import { cachedReviewQueue } from "./reviews";
+import { currentPTO, ptoOwner } from "./pto";
 export type Report = {
   completed: Issue[];
   prs: PullRequest[];
@@ -48,10 +54,11 @@ export async function computeReport(window: Window): Promise<Report> {
   ]);
   return {
     completed: issues.map((issue) => {
-      const totals = issueStageTimes(issue)?.totals;
+      const timing = issueStageTimes(issue);
       return {
         ...issue,
-        stageDurations: totals ? [...totals.values()] : null,
+        stageDurations: timing ? [...timing.totals.values()] : null,
+        stageToDone: timing?.untilEnd ?? null,
         // Reports need status totals and assignment events, not a second full timeline copy.
         history: { edges: (issue.history?.edges || []).filter(({ node }) => node.toAssignee).map(({ node }) => ({
           node: { toAssignee: node.toAssignee, updatedAt: node.updatedAt },
@@ -236,6 +243,109 @@ export async function personPayload(slug: string, window: Window) {
       approved_rate: approved?.rate ?? null,
     },
     links,
+  };
+}
+const timing = (values: (number | null)[]) => {
+  const stats = durationStats(values.filter((n): n is number => n !== null));
+  return { median: duration(stats.median), p85: duration(stats.p85), samples: stats.count };
+};
+const queueLabels: Record<string, string> = {
+  ready: "Awaiting review", running: "CI running", not_ready: "Blocked", approved: "Approved, not merged",
+};
+// Where one open or recently completed issue stands, compared with the last 30 days of work.
+// Reads the same Cron snapshots as the dashboard; optional context is marked unavailable, not empty.
+export async function issuePayload(identifier: string, now = Date.now()) {
+  const [open, data] = await Promise.all([openWork(), reportFor(timeWindow({ days: "30" }))]);
+  const issue = open.find((i) => i.identifier === identifier) ??
+    data.completed.find((i) => i.identifier === identifier);
+  if (!issue) return null;
+  const [queue, pto] = await Promise.all([
+    cachedReviewQueue(true).catch(() => null),
+    currentPTO().catch(() => null),
+  ]);
+  const rows = new Map(queue?.map((row) => [row.pr.url.toLowerCase(), row]));
+  const merged = new Map(data.prs.map((pr) => [pr.url.toLowerCase(), pr]));
+  const reviewer = (login: string) => {
+    const values = reviewDecisionSeconds(data.prs, login);
+    return {
+      login,
+      avg_review_decision: duration(values.length ? values.reduce((a, b) => a + b, 0) / values.length : null),
+      samples: values.length,
+    };
+  };
+  const pullRequests = (issue.attachments?.nodes || []).flatMap(({ metadata }) => {
+    const url = metadata.url?.replace(/\/$/, "") || "";
+    if (!parsePR(url)) return [];
+    const row = rows.get(url.toLowerCase());
+    return [{
+      url,
+      linear_status: metadata.status || null,
+      merged_at: merged.get(url.toLowerCase())?.mergedAt || null,
+      review: row ? {
+        state: queueLabels[row.section] || row.section,
+        blocker: row.section === "approved" ? mergeBlocker(row.pr) : row.reason,
+        ci: row.ci,
+        waiting: duration(row.section === "approved" ? approvalAge(row.pr, now) : row.seconds),
+        requested_reviewers: row.reviewers.map(reviewer),
+      } : null,
+    }];
+  });
+  const remaining = remainingTime(issue, data.completed, now);
+  const status = stageSummary(data.completed, [], now).rows.find((row) =>
+    row.state.type === issue.state.type && row.state.name === issue.state.name);
+  const slug = slugFor(issue.assignee?.name, issue.assignee?.displayName);
+  const mine = open.filter((i) => slug && slugFor(i.assignee?.name, i.assignee?.displayName) === slug);
+  const avgDays = slug ? personMetrics(slug, data.completed, data.prs, data.projects, data.window).avg_all_time_to_fix : null;
+  const production = productionAt(issue), created = Date.parse(issue.createdAt);
+  return {
+    generated_at: new Date(now).toISOString(),
+    issue: {
+      identifier: issue.identifier,
+      title: issue.title,
+      url: issue.url,
+      priority: priorityLabels[issue.priority] ?? null,
+      labels: issue.labels.nodes.map((label) => label.name),
+      project: issue.project?.name ?? null,
+      status: issue.state.name,
+      created_at: issue.createdAt,
+      age: duration(Number.isFinite(created) ? (now - created) / 1000 : null),
+      status_since: issue.stageEnteredAt ?? null,
+      time_in_status: duration(remaining?.age ?? null),
+      sla_breaches_at: issue.slaBreachesAt ?? null,
+      completed_at: issue.completedAt ?? null,
+      production_at: Number.isFinite(production) ? new Date(production).toISOString() : null,
+      assignee: issue.assignee?.displayName || issue.assignee?.name || null,
+      delegate: issue.delegate?.displayName || issue.delegate?.name || null,
+    },
+    pull_requests: pullRequests,
+    review_queue: queue ? "current" : "unavailable",
+    forecast: remaining?.median != null && remaining.p85 != null && remaining.count >= 5 ? {
+      remaining_median: duration(remaining.median),
+      remaining_p85: duration(remaining.p85),
+      done_by_median: new Date(now + remaining.median * 1000).toISOString(),
+      done_by_p85: new Date(now + remaining.p85 * 1000).toISOString(),
+      samples: remaining.count,
+      basis: `${remaining.samePriority ? priorityLabels[issue.priority] : "All"} issues completed in the last 30 days that were still open ${duration(remaining.age)} after entering ${issue.state.name}: time from that point to Done.`,
+    } : null,
+    benchmarks: {
+      window: data.window.label,
+      time_in_status: status ? { status: status.state.name, median: duration(status.median), p85: duration(status.p85), samples: status.count } : null,
+      first_human_decision: timing(data.prs.filter((pr) => teamPR(pr, true)).map((pr) => feedbackSeconds(pr).decision)),
+      merge_to_production: timing(data.completed.filter((i) => fixingURLs(i).length).map((i) => mergeToProduction(i, data.prs))),
+      ...(isPriorityBug(issue) ? { priority_bug_created_to_done: timing(recovery(data.completed).fixed) } : {}),
+    },
+    assignee: slug ? {
+      slug,
+      name: personName(slug),
+      open_issues: mine.length,
+      open_urgent_or_high: mine.filter((i) => i.priority === 1 || i.priority === 2).length,
+      avg_completion: duration(avgDays === null ? null : avgDays * 86400),
+      pto: !pto?.configured ? "unconfigured" : !pto.available ? "unavailable" : pto.events
+        .filter((event) => event.end >= date(now) && event.start <= date(now + 14 * DAY) &&
+          ptoOwner(event, Object.keys(people)) === slug)
+        .map((event) => ({ start: event.start, end: event.end, all_day: event.allDay })),
+    } : null,
+    note: "Elapsed calendar time, not effort. Forecasts are directional, not commitments.",
   };
 }
 export const daysSince = (value: string, now = Date.now()) =>
