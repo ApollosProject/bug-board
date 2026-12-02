@@ -44,7 +44,7 @@ PR delivery timing loads once per merged team PR (ten per GraphQL query, one que
 
 Complete Linear assignment/status histories cache for one hour per issue update timestamp, with separate open/completed caches. Cold histories load in batches of 25 with at most four concurrent requests; later history pages are fully fetched before caching. The 1/7/30-day presets reuse the metrics Cron snapshot; custom/longer reports use a 60-second Redis cache when configured (real reports exceed Next's 2 MB Data Cache limit). Reports retain compact status totals and assignment events; open snapshots retain the current status-entry timestamp instead of a full timeline, so ages keep advancing between refreshes. First-review pagination stops at the first human response and is only extended for configured authors. The current PR section and Reviews page share the same complete review-queue snapshot. Production page requests never poll GitHub or Linear for reviews. The minute-level reviews Cron reuses versioned timeline caches, and all queue variants filter the same snapshot; displayed ages are recalculated from timestamps. Missing/expired production snapshots show unavailable instead of starting live polling. Tables bound oldest-item drilldowns rather than rendering the entire backlog.
 
-`/healthz` stays public and returns `{"status":"ok"}`. `/team.csv` exports the selected team/window with cohort z-scores. `/app-versions` and `/failing-dags` redirect to their current pages.
+`/healthz` stays public and returns `{"status":"ok"}`. `/team/stats` is also public: 30-day timing aggregates for agents such as Compass, the team's Slack bot, to reason about ETAs alongside Linear and GitHub. Per Linear status it gives the current open count, time in status, and `to_done` (latest entry into that status → completed) overall and by priority; plus PR review, CI, and merge → verified production timing and Urgent/High bug recovery, each as `median_hours`, `p85_hours`, and `samples`. It never includes names, identifiers, titles, links, or per-person values. The metrics Cron writes it as a small snapshot, the route reads only that in Production (`503` when stale), and the CDN caches it for 60 seconds. `/team.csv` exports the selected team/window with cohort z-scores. `/app-versions` and `/failing-dags` redirect to their current pages.
 
 ### Refresh and notifications
 
@@ -52,7 +52,7 @@ Complete Linear assignment/status histories cache for one hour per issue update 
 
 | Snapshot | Maximum accepted age |
 | --- | --- |
-| Fleet, team metrics, projects, open issues, review queue | 180 seconds |
+| Fleet, team metrics, team stats, projects, open issues, review queue | 180 seconds |
 | Apps | 300 seconds |
 | Regression summary | 24 hours |
 | Published store builds | 30 minutes (quota backoff: 1 hour) |
@@ -107,7 +107,7 @@ Partially configured auth fails closed with `503`. Vercel production/preview dep
 
 **Optional features:**
 
-- `BUG_BOARD_API_KEY`: enables `/api/team/[slug]` and `/api/issues/[identifier]` independently of OAuth.
+- `BUG_BOARD_API_KEY`: enables `/api/team/[slug]` independently of OAuth.
 - `AIRFLOW_API_BASE_URL`, `AIRFLOW_API_TOKEN`, `AIRFLOW_FLEET_HEARTBEAT_URL`.
 - `BIGQUERY_SERVICE_ACCOUNT_JSON_BASE64`, `BIGQUERY_ANALYTICS_PROJECT_ID`, `BIGQUERY_ANALYTICS_DATASETS`, `BIGQUERY_ANALYTICS_TABLES`, `APP_VERSIONS_LOOKBACK_DAYS`, `APP_VERSIONS_PARTITION_BUFFER_DAYS`, `APP_VERSIONS_LIMIT`. Explicit service-account credentials are required. No ADC fallback.
 - `APOLLOS_API_KEY`: read-only Cluster/store verification. Store credentials remain within the refresh function. Snapshots and browser responses never contain these credentials.
@@ -127,13 +127,7 @@ curl -H "Authorization: Bearer $BUG_BOARD_API_KEY" \
 
 The person, window, metrics (`label`, `value`, `display`, `vs_team`), regressions, and links retain their existing shape. Positive z-scores mean better than the engineering baseline even when lower values are better. API responses are no-store. Date ranges are inclusive UTC calendar days. Reversed dates are normalized, and windows are bounded to 366 days.
 
-`/api/issues/APO-123` answers "when will this ship?" for an open issue, or one completed in the last 30 days, from the same snapshots: status and time in it, linked PRs (review-queue state, blocker, CI, wait, and requested reviewers' 30-day average decision time), the assignee's open load, average completion time and PTO over the next 14 days, and 30-day benchmarks (time in status, first human decision, merge → verified production, and Urgent/High bug fix time for priority bugs). `forecast` is calendar time left until Done, taken from completed issues that were still open at least as long after entering the same status, using same-priority work when it has five samples. It is `null` below five samples or once the issue is done. `review_queue` and `pto` say `unavailable` rather than reporting nothing. Compass, the team's Slack bot, uses this to answer ETA questions.
-
-```sh
-curl -H "Authorization: Bearer $BUG_BOARD_API_KEY" "$APP_URL/api/issues/APO-18878"
-```
-
-Only the named team and issue APIs and Cron routes escape OAuth. Each has its own authentication. New `/api/` paths do not gain an automatic auth exemption.
+Only the named team API and Cron routes escape OAuth. Each has its own authentication. New `/api/` paths do not gain an automatic auth exemption.
 
 ## E2E with Luna and AI Gateway
 

@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   approvalAge, compactOpenIssues, customerImpact, duration, durationStats, feedbackSeconds,
-  firstReviewSeconds, issueStageTimes, mergeBlocker, mergeToProduction, recovery, remainingTime, stageSummary,
-  teamIssue, teamPR,
+  firstReviewSeconds, issueStageTimes, mergeBlocker, mergeToProduction, recovery, stageSummary,
+  teamIssue, teamPR, teamStats,
 } from "../lib/pipeline";
 import { deliveryFacts, humanReview, prCounts, type DeliveryNode } from "../lib/github";
 import type { Issue, IssueState, PullRequest } from "../lib/types";
@@ -87,7 +87,7 @@ test("compact open snapshots discard timelines but keep a clock that ages after 
   assert.equal(stageSummary([], [compact], now + day * 1000).rows[0].oldest[0].seconds, 7 * day);
   assert.equal(compactOpenIssues([issue()])[0].stageEnteredAt, null);
 });
-test("time until Done starts at each status's latest entry and is conditioned on the current wait", () => {
+test("time until Done starts at each status's latest entry; public stats keep only aggregates", () => {
   const work = issue({ state: done, completedAt: "2026-09-07T00:00:00Z", history: { edges: [
     transition(review, done, "2026-09-07T00:00:00Z"),
     transition(dev, review, "2026-09-06T00:00:00Z"),
@@ -98,17 +98,26 @@ test("time until Done starts at each status's latest entry and is conditioned on
   assert.deepEqual(issueStageTimes(work, now)?.untilEnd, {
     "unstarted:Todo": 6 * day, "started:In Progress": 2 * day, "started:In Review": day,
   });
-  const finished = (priority: number, hours: number) =>
-    issue({ priority, state: done, stageToDone: { "started:In Review": hours * 3600 } });
-  const waiting = issue({ priority: 1, state: review, stageEnteredAt: new Date(now - 10 * 3600000).toISOString() });
-  // Work that was already Done within 10 hours of entering review can't describe this issue.
-  const urgent = [5, 12, 14, 16, 20, 30].map((hours) => finished(1, hours));
-  assert.deepEqual(remainingTime(waiting, urgent, now), { age: 10 * 3600, samePriority: true, count: 5, median: 6 * 3600, p85: 20 * 3600 });
-  const mixed = remainingTime(waiting, [...urgent.slice(0, 3), finished(3, 40), finished(3, 70)], now);
-  assert.deepEqual(mixed && { samePriority: mixed.samePriority, count: mixed.count, p85: mixed.p85 },
-    { samePriority: false, count: 4, p85: 60 * 3600 });
-  assert.equal(remainingTime({ ...waiting, stageEnteredAt: null }, urgent, now), null);
-  assert.equal(remainingTime({ ...waiting, state: done }, urgent, now), null);
+  const finished = (identifier: string, priority: number, hours: number) => issue({
+    id: identifier, identifier, title: `Secret ${identifier}`, url: `https://linear.app/${identifier}`, priority,
+    state: done, completedAt: "2026-09-07T00:00:00Z", stageDurations: [{ state: review, seconds: hours * 1800 }],
+    stageToDone: { "started:In Review": hours * 3600 },
+  });
+  const stats = teamStats({
+    completed: [finished("APO-2", 1, 2), finished("APO-3", 1, 4), finished("APO-4", 3, 10)],
+    prs: [pr()],
+    window: { start: "2026-08-09", end: "2026-09-07", days: 30 } as never,
+  }, [issue({ identifier: "APO-5", title: "Secret open", state: review, stageEnteredAt: "2026-09-07T00:00:00Z" })]);
+  const reviewRow = stats.statuses.find((row) => row.status === "In Review")!;
+  assert.equal(reviewRow.open_now, 1);
+  assert.deepEqual(reviewRow.time_in_status, { median_hours: 2, p85_hours: 5, samples: 3 });
+  assert.deepEqual(reviewRow.to_done, {
+    All: { median_hours: 4, p85_hours: 10, samples: 3 },
+    Urgent: { median_hours: 3, p85_hours: 4, samples: 2 },
+    Medium: { median_hours: 10, p85_hours: 10, samples: 1 },
+  });
+  // Served without auth: nothing that names an issue, person, or link.
+  assert.doesNotMatch(JSON.stringify(stats), /APO-|Secret|linear\.app|github\.com|zach|solideo/i);
 });
 test("reopened work does not count its previous completed interval as active work", () => {
   const work = issue({ state: done, completedAt: "2026-09-07T00:00:00Z", history: { edges: [

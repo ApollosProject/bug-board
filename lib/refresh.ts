@@ -11,7 +11,7 @@ import {
 import { openIssues } from "./linear";
 import { ptoCalendar } from "./pto";
 import { computeReport } from "./reports";
-import { compactOpenIssues } from "./pipeline";
+import { compactOpenIssues, teamStats } from "./pipeline";
 import { reviewQueue } from "./reviews";
 import type { Job } from "./types";
 import { timeWindow } from "./window";
@@ -30,10 +30,12 @@ export async function refreshSnapshot(
       openIssues(),
       ptoCalendar(),
     ]);
+    const compact = compactOpenIssues(open);
     await Promise.all([
       writeSnapshot("metrics", report, 900),
       writeSnapshot("projects", report.projects, 900),
-      writeSnapshot("open-issues", compactOpenIssues(open), 900),
+      writeSnapshot("open-issues", compact, 900),
+      writeSnapshot("team-stats", teamStats(report, compact), 900),
       writeSnapshot("pto", pto, 900),
     ]);
     return { people: report.rows.length, completed: report.completed.length };
