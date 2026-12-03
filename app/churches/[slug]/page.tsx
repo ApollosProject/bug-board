@@ -156,9 +156,14 @@ export default async function ChurchPage({
                 {activity.apps.map((row) => (
                   <tr key={`${row.apollos_platform}|${row.bundle_id}`}>
                     <th>
-                      {row.application_name}
+                      {/* Roku analytics have no app name or bundle ID. */}
+                      {row.apollos_platform === "roku"
+                        ? church.name || church.slug
+                        : row.application_name}
                       <small>
-                        {row.apollos_platform} · {row.bundle_id}
+                        {row.apollos_platform}
+                        {row.apollos_platform !== "roku" &&
+                          ` · ${row.bundle_id}`}
                       </small>
                     </th>
                     <td>
