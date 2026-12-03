@@ -7,8 +7,10 @@ import {
 } from "@/components/dashboard";
 import { session } from "@/lib/auth";
 import { appsDashboard, deployTarget } from "@/lib/apps";
+import { churches } from "@/lib/churches";
+import { storePlatforms } from "@/lib/stores";
 import { param, queryString } from "@/lib/window";
-import type { Search } from "@/lib/types";
+import type { AppRow, Search } from "@/lib/types";
 export const metadata = { title: "Apps" };
 const platformNames: Record<string, string> = {
   amazon: "Amazon",
@@ -18,6 +20,7 @@ const platformNames: Record<string, string> = {
   roku: "Roku",
   tvos: "tvOS",
 };
+const platformName = (platform: string) => platformNames[platform] || platform;
 export default async function Apps({
   searchParams,
 }: {
@@ -26,21 +29,42 @@ export default async function Apps({
   const search = await searchParams,
     platform = param(search, "platform"),
     query = param(search, "q");
-  const [data, user] = await Promise.all([
+  const [data, user, directory] = await Promise.all([
     appsDashboard().catch(() => null),
     session(),
+    churches().catch(() => null),
   ]);
+  const churchNames = new Map(
+    directory?.flatMap((c) =>
+      [c.slug, ...c.altSlugs].map((slug) => [slug.toLowerCase(), c.name]),
+    ),
+  );
+  // Roku analytics have no app name or bundle ID, so Roku rows name the church.
+  const label = (row: AppRow) => {
+    const church = row.build_church || row.church;
+    if (row.apollos_platform !== "roku")
+      return {
+        row,
+        church,
+        name: row.application_name,
+        detail: `${church} · ${row.bundle_id}`,
+      };
+    const name = churchNames.get(church.toLowerCase());
+    return { row, church, name: name || church, detail: name && church };
+  };
   const tabs = [
     ...new Set(data?.rows.map((row) => row.apollos_platform) || []),
   ].sort();
-  const rows =
-    data?.rows.filter(
-      (row) =>
+  const rows = (data?.rows || [])
+    .map(label)
+    .filter(
+      ({ row, name }) =>
         (!platform || row.apollos_platform === platform) &&
-        `${row.build_church || ""} ${row.church} ${row.application_name} ${row.bundle_id}`
+        `${name} ${row.build_church || ""} ${row.church} ${row.application_name} ${row.bundle_id}`
           .toLowerCase()
           .includes(query.toLowerCase()),
-    ) || [];
+    );
+  const seen = `the newest release build seen in the last ${data?.lookback_days} days`;
   return (
     <>
       <Heading
@@ -67,7 +91,7 @@ export default async function Apps({
             className={platform === tab ? "selected" : ""}
             aria-current={platform === tab ? "page" : undefined}
           >
-            {tab ? platformNames[tab] || tab : "All platforms"}
+            {tab ? platformName(tab) : "All platforms"}
           </Link>
         ))}
       </nav>
@@ -87,15 +111,19 @@ export default async function Apps({
       {data && (
         <>
           <p className="muted">
-            <Checked at={data.checked_at} /> · Live: iOS and Android show the
-            published store build; TV and Roku, the newest release build seen
-            in the last {data.lookback_days} days. Latest: the newest production
-            tag (Roku: <code>roku-v…</code>, TV: <code>tv-v…</code>).
+            <Checked at={data.checked_at} /> · Live:{" "}
+            {!platform
+              ? `the published store build for iOS and Android, otherwise ${seen}`
+              : storePlatforms.has(platform)
+                ? "the published store build"
+                : seen}
+            . Latest: the newest production release.
           </p>
           <TableScroll label="Apps">
             <table className="wide">
               <caption>
-                {rows.length} apps · {rows.filter((r) => r.is_outdated).length}{" "}
+                {rows.length} apps ·{" "}
+                {rows.filter(({ row }) => row.is_outdated).length}{" "}
                 behind
               </caption>
               <thead>
@@ -109,9 +137,8 @@ export default async function Apps({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row, i) => {
-                  const church = row.build_church || row.church,
-                    target = deployTarget(
+                {rows.map(({ row, church, name, detail }, i) => {
+                  const target = deployTarget(
                       data.rows,
                       row.apollos_platform,
                       row.bundle_id,
@@ -122,10 +149,8 @@ export default async function Apps({
                       key={`${row.church}|${row.apollos_platform}|${row.bundle_id}`}
                     >
                       <th>
-                        {row.application_name}
-                        <small>
-                          {church} · {row.bundle_id}
-                        </small>
+                        {name}
+                        {detail && <small>{detail}</small>}
                       </th>
                       <td>
                         <span
@@ -144,8 +169,7 @@ export default async function Apps({
                       </td>
                       {!platform && (
                         <td>
-                          {platformNames[row.apollos_platform] ||
-                            row.apollos_platform}
+                          {platformName(row.apollos_platform)}
                         </td>
                       )}
                       <td>
@@ -168,8 +192,9 @@ export default async function Apps({
                             >
                               <p>
                                 Deploy the latest release of{" "}
-                                <strong>{row.application_name}</strong> (
-                                {row.apollos_platform}) to production?
+                                <strong>{name}</strong> (
+                                {platformName(row.apollos_platform)}) to
+                                production?
                               </p>
                               <div className="toolbar">
                                 <button type="submit">
