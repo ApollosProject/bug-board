@@ -92,3 +92,14 @@ export async function unknownCount(reset: boolean) {
   }
   return client.incr(key("fleet-unknowns"));
 }
+// Counts uses of a shared budget in a fixed window; false once the window's budget is spent.
+export async function withinBudget(name: string, max: number, ttl: number) {
+  const client = redis();
+  if (!client) throw new Error("Configure Upstash Redis REST credentials");
+  const count = await client.eval<[number], number>(
+    "local n = redis.call('incr', KEYS[1]) if n == 1 then redis.call('expire', KEYS[1], ARGV[1]) end return n",
+    [key(name)],
+    [ttl],
+  );
+  return count <= max;
+}

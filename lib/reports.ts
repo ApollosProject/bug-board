@@ -2,7 +2,7 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { completed, contributors, openIssues, projects } from "./linear";
 import { completeDelivery, merged, reviewDecisionSeconds } from "./github";
-import { readSnapshot, redis, writeSnapshot } from "./cache";
+import { readSnapshot, redis, withinBudget, writeSnapshot } from "./cache";
 import {
   comparisons,
   done,
@@ -66,6 +66,9 @@ export async function computeReport(window: Window): Promise<Report> {
     window,
   };
 }
+// Uncached windows call GitHub and Linear with the tokens Cron also needs, so they share one budget.
+export const REPORT_BUILD_BUDGET = 10;
+const REPORT_BUILD_WINDOW_SECONDS = 900;
 export const report = cache(async (query: string): Promise<Report> => {
   const search = Object.fromEntries(new URLSearchParams(query));
   const window = timeWindow(search);
@@ -90,6 +93,8 @@ export const report = cache(async (query: string): Promise<Report> => {
   if (redis()) {
     const name = `report-v4:${query}`, saved = await readSnapshot<Report>(name, 60);
     if (saved) return saved;
+    if (!(await withinBudget("report-builds", REPORT_BUILD_BUDGET, REPORT_BUILD_WINDOW_SECONDS)))
+      throw new Error("Too many uncached report windows. Try again in a few minutes.");
     const data = await compute();
     await writeSnapshot(name, data, 60).catch(() => console.warn("Report cache write unavailable"));
     return data;
