@@ -620,6 +620,7 @@ test("reports use Redis beyond Next's size limit and retain compact stage totals
         const single = typeof body[0] === "string";
         const results = (single ? [body] : body).map(([command, key, value]: string[]) => {
           if (command === "get") return { result: records.get(key) ?? null };
+          if (command === "eval") return { result: 1 };
           assert.equal(command, "set"); records.set(key, value); return { result: "OK" };
         });
         return Response.json(single ? results[0] : results);
@@ -922,5 +923,56 @@ test("GraphQL reads retry GitHub gateway errors before failing", async () => {
     assert.equal(calls, 1);
   } finally {
     globalThis.fetch = original;
+  }
+});
+
+test("uncached report windows share a build budget so a burst cannot drain the integration quotas", async (t) => {
+  const names = ["LINEAR_API_KEY", "GITHUB_TOKEN", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "KV_REST_API_URL", "KV_REST_API_TOKEN", "VERCEL_ENV", "VERCEL_URL"];
+  const env = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  const original = globalThis.fetch, records = new Map<string, string>(), counters = new Map<string, number>();
+  let calls = 0;
+  const clock = Date.parse("2026-10-07T12:00:00Z");
+  t.mock.method(Date, "now", () => clock);
+  try {
+    for (const name of names) delete process.env[name];
+    process.env.LINEAR_API_KEY = process.env.GITHUB_TOKEN = "fixture-key";
+    process.env.KV_REST_API_URL = "https://budget.example.test";
+    process.env.KV_REST_API_TOKEN = "fixture-cache";
+    process.env.VERCEL_ENV = "production";
+    globalThis.fetch = async (url, init) => {
+      const body = JSON.parse(String(init?.body));
+      if (String(url).startsWith("https://budget.example.test")) {
+        const single = typeof body[0] === "string";
+        const results = (single ? [body] : body).map(([command, ...rest]: string[]) => {
+          if (command === "get") return { result: records.get(rest[0]) ?? null };
+          if (command === "set") { records.set(rest[0], rest[1]); return { result: "OK" }; }
+          assert.equal(command, "eval");
+          const key = rest[2], count = (counters.get(key) ?? 0) + 1;
+          counters.set(key, count);
+          return { result: count };
+        });
+        return Response.json(single ? results[0] : results);
+      }
+      calls++;
+      if (String(url).includes("api.github.com")) return Response.json({ data: { search: { nodes: [], issueCount: 0, pageInfo: pageInfo() } } });
+      if (body.query.includes("query Projects")) return Response.json({ data: { teams: { nodes: [{ projects: { nodes: [], pageInfo: pageInfo() } }] } } });
+      return Response.json({ data: { issues: { nodes: [], pageInfo: pageInfo() } } });
+    };
+    const { reportFor, REPORT_BUILD_BUDGET } = await import("../lib/reports");
+    const { timeWindow } = await import("../lib/window");
+    const windows = Array.from({ length: REPORT_BUILD_BUDGET + 5 }, (_, i) =>
+      timeWindow({ start: "2026-01-01", end: new Date(Date.parse("2026-02-01") + i * 86_400_000).toISOString().slice(0, 10) }));
+    for (const window of windows.slice(0, REPORT_BUILD_BUDGET)) await reportFor(window);
+    const spent = calls;
+    for (const window of windows.slice(REPORT_BUILD_BUDGET))
+      await assert.rejects(reportFor(window), /Too many uncached report windows/);
+    assert.equal(calls, spent, "Over-budget windows must not query GitHub or Linear");
+    // Cached windows still serve while the budget is spent.
+    await reportFor(windows[0]);
+    assert.equal(calls, spent);
+  } finally {
+    globalThis.fetch = original;
+    for (const [name, value] of Object.entries(env))
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
   }
 });
