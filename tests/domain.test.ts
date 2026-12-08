@@ -23,6 +23,7 @@ import { metricDisplay } from "../lib/metrics";
 import { fleetStats, fleetSummary } from "../lib/fleet";
 import { churchActivity, matchChurches, type Church } from "../lib/churches";
 import {
+  annotateApps,
   appIdentity,
   buildApps,
   deployTarget,
@@ -262,6 +263,40 @@ test("TV and Roku apps match their release's last code change, named by tag", as
       ["roku", "master", "Up to date", "roku-v2026.11.10.00", "roku-v2026.11.10.00", undefined],
       ["tvos", "daily", "Up to date", "tv-v2026.11.13.00", "tv-v2026.11.13.00", undefined],
     ],
+  );
+});
+test("churches on the same TV or Roku revision share one GitHub compare", async (t) => {
+  let compares = 0;
+  t.mock.method(globalThis, "fetch", async (input: string) => {
+    if (!/\/compare\/bbbbbbb2\.\.\.aaaaaaa1$/.test(new URL(input).pathname))
+      throw new Error(`unexpected ${input}`);
+    compares++;
+    return Response.json({ status: "behind" });
+  });
+  const row = (church: string): AppRow => ({
+    ...app,
+    apollos_platform: "roku",
+    church,
+    bundle_id: "roku",
+    source_revision: "aaaaaaa1",
+    source_version: "2.4.1",
+  });
+  const result = await annotateApps(
+    [row("alpha"), row("beta"), row("gamma")],
+    {
+      stable: null,
+      mobile: null,
+      tv_tag: null,
+      tv: {},
+      roku: "bbbbbbb2",
+      roku_tag: "roku-v2026.11.10.00",
+      revisions: { "roku-v2026.11.10.00": "bbbbbbb2ffff" },
+    },
+  );
+  assert.equal(compares, 1);
+  assert.deepEqual(
+    result.map((item) => item.version_status_label),
+    ["Behind", "Behind", "Behind"],
   );
 });
 test("Ready projects honor prerequisite projects and milestone dependencies", () => {

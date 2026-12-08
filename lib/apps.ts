@@ -346,6 +346,20 @@ export function selectObserved(rows: AppRow[], source: Source) {
   return [...selected.values()];
 }
 export async function annotateApps(rows: AppRow[], source: Source) {
+  // Many churches ship one revision. Compare that pair once per refresh.
+  const compared = new Map<string, Promise<string | undefined>>();
+  const compareRelease = (code: string, revision: string) => {
+    const spec = `${code}...${revision}`;
+    const pending = compared.get(spec);
+    if (pending) return pending;
+    const request = githubRest<{ status?: string }>(
+      `${platformsRepo}/compare/${spec}`,
+    )
+      .then((body) => body?.status)
+      .catch(() => undefined);
+    compared.set(spec, request);
+    return request;
+  };
   return mapConcurrent(rows, 8, async (row) => {
     const platform = row.apollos_platform;
     let live = row.apollos_version,
@@ -385,11 +399,7 @@ export async function annotateApps(rows: AppRow[], source: Source) {
       else if (code) {
         const status = revisionsMatch(code, revision)
           ? "identical"
-          : (
-              await githubRest<{ status: string }>(
-                `${platformsRepo}/compare/${code}...${revision}`,
-              ).catch(() => null)
-            )?.status;
+          : await compareRelease(code, revision);
         // Diverged builds also lack the release's last change.
         cmp = ["behind", "diverged"].includes(status || "")
           ? -1
