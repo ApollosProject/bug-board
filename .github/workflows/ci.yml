@@ -12,6 +12,28 @@ env:
   # PRs run only the e2e tests the diff can affect; main runs all.
   CHANGED_SINCE: ${{ github.event_name == 'pull_request' && format('--changed-since origin/{0}', github.base_ref) || '' }}
 jobs:
+  # The repo is TypeScript. A new .js, .jsx, .cjs or .mjs file fails unless it
+  # has a comment saying why it must be JavaScript: allow-javascript: <reason>.
+  no-new-javascript:
+    name: Typescript Only Please
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # HEAD^ is the base the PR merges into
+
+      - name: Fail on new JavaScript
+        run: |
+          JS=$(git diff --diff-filter=A --name-only HEAD^ HEAD -- '*.js' '*.jsx' '*.cjs' '*.mjs')
+          # The flag: a file that says why it must be JavaScript passes.
+          BLOCKED=$(for f in $JS; do grep -q 'allow-javascript:' "$f" || echo "$f"; done)
+          if [[ -n "$BLOCKED" ]]; then
+            echo "::error::New code must be TypeScript. If a file has to be JavaScript, add a comment saying why: allow-javascript: <reason>"
+            echo "$BLOCKED"
+            exit 1
+          fi
   validate:
     runs-on: ubuntu-latest
     steps:
