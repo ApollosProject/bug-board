@@ -26,9 +26,10 @@ jobs:
 
       - name: Fail on new JavaScript
         run: |
-          JS=$(git diff --diff-filter=A --name-only HEAD^ HEAD -- '*.js' '*.jsx' '*.cjs' '*.mjs')
           # The flag: a file that says why it must be JavaScript passes.
-          BLOCKED=$(for f in $JS; do grep -q 'allow-javascript:' "$f" || echo "$f"; done)
+          # NUL-delimited, so spaces and glob characters in a path stay literal.
+          BLOCKED=$(git diff -z --diff-filter=A --name-only HEAD^ HEAD -- '*.js' '*.jsx' '*.cjs' '*.mjs' |
+            while IFS= read -r -d '' f; do grep -q -- 'allow-javascript:' "$f" || echo "$f"; done)
           if [[ -n "$BLOCKED" ]]; then
             echo "::error::New code must be TypeScript. If a file has to be JavaScript, add a comment saying why: allow-javascript: <reason>"
             echo "$BLOCKED"
