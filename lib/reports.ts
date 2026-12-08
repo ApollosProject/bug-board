@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
-import { completed, contributors, openIssues, projects } from "./linear";
-import { completeDelivery, merged, reviewDecisionSeconds } from "./github";
+import { completedIssues, contributors, openIssues, projects } from "./linear";
+import { completeDelivery, mergedPRs, reviewDecisionSeconds } from "./github";
 import { readSnapshot, redis, withinBudget, writeSnapshot } from "./cache";
 import {
   comparisons,
@@ -35,8 +35,8 @@ export type Report = {
 };
 export async function computeReport(window: Window): Promise<Report> {
   const [issues, prs, projectList] = await Promise.all([
-    completed(window),
-    merged(window),
+    completedIssues(window.after, window.before),
+    mergedPRs(window.after, window.before),
     projects(),
   ]);
   const scoring = projectList

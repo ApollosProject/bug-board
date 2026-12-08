@@ -2,7 +2,7 @@ import { cache } from "react";
 import { config } from "./config";
 import { graphql, mapConcurrent } from "./http";
 import { readSnapshot, redis, writeSnapshot } from "./cache";
-import type { Connection, Issue, Project, Window } from "./types";
+import type { Connection, Issue, Project } from "./types";
 export const linear = <T>(query: string, variables: object = {}) =>
   graphql<T>(
     "https://api.linear.app/graphql",
@@ -139,7 +139,6 @@ export const completedIssues = cache(async (after: string, before: string) => {
   const byId = new Map(details.map((detail) => [detail.id, detail]));
   return issues.map((issue) => ({ ...issue, ...byId.get(issue.id) }));
 });
-export const completed = (w: Window) => completedIssues(w.after, w.before);
 export async function issuesByNumber(numbers: number[]) {
   const issues: Issue[] = [];
   for (let i = 0; i < numbers.length; i += 250)
