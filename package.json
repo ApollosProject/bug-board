@@ -53,7 +53,7 @@
     "@types/react-dom": "^19.3.0",
     "@typescript/native": "npm:typescript@^7.0.2",
     "ai": "^7.0.179",
-    "e2e": "^0.23.1",
+    "e2e": "^0.26.1",
     "eslint": "^10.16.0",
     "eslint-config-next": "^16.4.6",
     "jiti": "^2.7.0",
