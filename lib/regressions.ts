@@ -2,8 +2,8 @@ import { cache } from "react";
 import fs from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
-import { github, githubRest, merged, prCounts } from "./github";
-import { completed } from "./linear";
+import { github, githubRest, mergedPRs, prCounts } from "./github";
+import { completedIssues } from "./linear";
 import { engineers, people } from "./config";
 import { isPriorityBug } from "./metrics";
 import { DAY, inWindow } from "./window";
@@ -282,7 +282,7 @@ export function mergeAttribution(
   };
 }
 export async function regressionIssues(window: Window) {
-  return (await completed(window))
+  return (await completedIssues(window.after, window.before))
     .filter(isPriorityBug)
     .filter((i) => fixingURLs(i).length)
     .map((i) => ({
@@ -401,7 +401,7 @@ export async function summarizeRegressions(
     }
     corrected.push(record);
   }
-  const prs = await merged(window),
+  const prs = await mergedPRs(window.after, window.before),
     counts = Object.fromEntries(
       engineers.map((slug) => [
         slug,

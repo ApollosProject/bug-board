@@ -3,7 +3,7 @@ import { config, people } from "./config";
 import { readSnapshot, redis, writeSnapshot } from "./cache";
 import { graphql, mapConcurrent, requestJson } from "./http";
 import { DAY, date } from "./window";
-import type { Connection, Delivery, PullRequest, Review, Window } from "./types";
+import type { Connection, Delivery, PullRequest, Review } from "./types";
 export const repositories = [
   "apollosproject/apollos-platforms",
   "apollosproject/apollos-plugin",
@@ -176,7 +176,6 @@ export const mergedPRs = cache(async (after: string, before: string) => {
       Date.parse(pr.mergedAt) < Date.parse(before),
   );
 });
-export const merged = (w: Window) => mergedPRs(w.after, w.before);
 type CheckSuites = { nodes: { commit: { checkSuites: {
   nodes: { createdAt: string; checkRuns: {
     nodes: { startedAt: string | null; completedAt: string | null; conclusion: string | null }[];
