@@ -53,6 +53,7 @@ node_modules/
 .next/
 .vercel/
 .workflow-data/
+output/
 *.tsbuildinfo
 next-env.d.ts
 .e2e/
