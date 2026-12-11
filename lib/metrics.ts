@@ -64,13 +64,13 @@ export const isResolutionWork = (issue: Issue) =>
     ["Bug", "Feature Request"].includes(label.name),
   );
 export const statusName = (p: Pick<Project, "status">) => p.status.name.trim().toLowerCase();
+// Match Linear's canceled type, not its custom name (e.g. "Closed").
+const dropped = (p: Pick<Project, "status">) =>
+  p.status.type === "canceled" || statusName(p) === "incomplete";
 export const inactive = (p: Project) =>
-  !!p.completedAt ||
-  ["completed", "incomplete", "canceled", "cancelled", "released"].includes(
-    statusName(p),
-  );
+  !!p.completedAt || dropped(p) || ["completed", "released"].includes(statusName(p));
 export const done = (p: Pick<Project, "status" | "completedAt">) =>
-  !["incomplete", "canceled", "cancelled"].includes(statusName(p)) &&
+  !dropped(p) &&
   (!!p.completedAt || ["completed", "released"].includes(statusName(p)));
 export const blocked = (p: Project) =>
   (p.inverseRelations?.nodes || []).some(({ type, project, projectMilestone }) =>

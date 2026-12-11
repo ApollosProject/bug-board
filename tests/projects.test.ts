@@ -39,6 +39,7 @@ test("timeline includes undated active ownership, preserves dated bounds, and ke
     project("very-low", { startDate: "2026-10-19", priorityLabel: "Very Low" }),
     project("future", { startDate: "2026-12-01", targetDate: "2026-12-07" }),
     project("canceled", { status: { name: "Canceled", type: "canceled" } }),
+    project("closed", { status: { name: "Closed", type: "canceled" }, targetDate: "2026-10-25" }),
     project("undated-completed", { status: { name: "Completed", type: "completed" } }),
     project("unassigned", { lead: null, priorityLabel: "Urgent" }),
     project("started", { status: { name: "In Progress", type: "started" }, health: "onTrack" }),
@@ -78,7 +79,7 @@ test("timeline includes undated active ownership, preserves dated bounds, and ke
   assert.match(anchor("dated"), /grid-column:8 \/ span 7/);
   assert.match(anchor("start-only"), /grid-column:8 \/ span 35/);
   assert.match(anchor("target-only"), /grid-column:1 \/ span 14/);
-  for (const id of ["past", "future", "canceled", "undated-completed"]) {
+  for (const id of ["past", "future", "canceled", "closed", "undated-completed"]) {
     assert.ok(!html.includes(`https://linear.app/project/${id}`));
   }
   assert.match(anchor("unassigned"), /target="_blank" rel="noopener noreferrer"/);
