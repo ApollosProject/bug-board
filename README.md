@@ -161,7 +161,7 @@ AI instructions prohibit deployment and authentication actions. Keep recordings 
 
 Tests, traces, screenshots, videos, reports, and local Workflow state stay outside Git. `.e2e/` is ignored. CI runs type/lint checks, domain/security tests, a production build, deterministic browser tests, and the Luna suite.
 
-Luna runs on main, manual runs, and every same-repository PR except Dependabot's, with the repository's `AI_GATEWAY_API_KEY` secret. On PRs, `--changed-since` lets JEV leave out the e2e tests the diff can't affect; tests tagged `smoke` always run, and a changed test file, config, or lockfile runs everything. TesterArmy's native `@e2e-dev/github` reporter posts results, model usage, and artifact links as PR comments. Reruns update those comments.
+Luna runs on main, manual runs, and every same-repository PR except Dependabot's, with the repository's `AI_GATEWAY_API_KEY` secret. On PRs, `--changed-since` lets JEV leave out the e2e tests the diff can't affect; tests tagged `smoke` always run, and a changed config or lockfile runs everything. TesterArmy's native `@e2e-dev/github` reporter posts results, model usage, and artifact links as PR comments. Reruns update those comments.
 
 Manual runs write job summaries because they have no PR event context.
 
