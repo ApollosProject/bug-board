@@ -13,6 +13,7 @@ import {
   compareVersions,
   mobileReleases,
   storePlatforms,
+  type StoreChurch,
   type StoreRelease,
 } from "./stores";
 import type { AppRow } from "./types";
@@ -467,9 +468,16 @@ export async function buildApps(
     lookback_days: lookbackDays(),
   };
 }
-export async function computeApps() {
+export async function computeApps(directory?: Promise<StoreChurch[]>) {
   const [rows, source] = await Promise.all([appObservations(), appSource()]);
-  return buildApps(rows, source, await mobileReleases(rows));
+  // The caller starts the directory with observations. Reuse it afterward.
+  // Empty or failed still runs the bundle query.
+  const listed = await directory?.catch(() => undefined);
+  return buildApps(
+    rows,
+    source,
+    await mobileReleases(rows, listed?.length ? listed : undefined),
+  );
 }
 export async function appsDashboard() {
   return (

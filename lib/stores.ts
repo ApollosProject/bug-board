@@ -184,12 +184,13 @@ export async function clusterChurches<T extends { slug: string }>(
     return [];
   }
 }
+export type StoreChurch = {
+  slug: string;
+  appleBundleId?: string | null;
+  androidPkgId?: string | null;
+};
 export const appDirectory = () =>
-  clusterChurches<{
-    slug: string;
-    appleBundleId?: string;
-    androidPkgId?: string;
-  }>("slug appleBundleId androidPkgId");
+  clusterChurches<StoreChurch>("slug appleBundleId androidPkgId");
 export async function lookupRelease(
   platform: string,
   bundle: string,
@@ -228,7 +229,7 @@ export async function lookupRelease(
   }
   return { live_status_detail: "Store release could not be verified" };
 }
-export async function planStores(rows: AppRow[]) {
+export async function planStores(rows: AppRow[], directory?: StoreChurch[]) {
   const groups = new Map<
     string,
     { platform: string; bundle: string; churches: Set<string> }
@@ -248,9 +249,11 @@ export async function planStores(rows: AppRow[]) {
       if (/^[A-Za-z0-9_-]+$/.test(church)) group.churches.add(church);
       groups.set(key, group);
     }
-  const directory = await appDirectory();
+  // Callers that already loaded churches pass that list. An empty one is how
+  // a failed directory is reported, so store targets still get their own query.
+  const listed = directory?.length ? directory : await appDirectory();
   return [...groups.entries()].map(([key, group]) => {
-    const targets = directory
+    const targets = listed
       .filter(
         (c) =>
           (group.platform === "ios"
@@ -287,9 +290,9 @@ export async function plannedRelease(
       : {}),
   };
 }
-export async function mobileReleases(rows: AppRow[]) {
+export async function mobileReleases(rows: AppRow[], directory?: StoreChurch[]) {
   const result = await mapConcurrent(
-    await planStores(rows),
+    await planStores(rows, directory),
     8,
     async (plan) => [plan.key, await plannedRelease(plan)] as const,
   );

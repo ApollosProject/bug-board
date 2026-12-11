@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { BigQuery } from "@google-cloud/bigquery";
 import { GET, maxDuration } from "../app/api/cron/[job]/route";
 import { evaluateFleet, fleetHeartbeat, fleetInventory } from "../lib/fleet";
+import { refreshSnapshot } from "../lib/refresh";
 import { cachedReviewQueue, reviewRows } from "../lib/reviews";
 import type { PullRequest } from "../lib/types";
 
@@ -352,4 +354,131 @@ test("fleet retries failed lookups once and stops at the Cron deadline", async (
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
   }
+});
+
+const cedar = {
+  slug: "cedar",
+  name: "Cedar",
+  altSlugs: [] as { slug: string }[],
+  appleBundleId: "com.cedar.app",
+  androidPkgId: null,
+};
+// The apps Cron loads churches for the directory and again for store bundles.
+async function appsRefresh(
+  churches: (query: string) => Response | Promise<Response>,
+  check: (
+    records: Map<string, string>,
+    counts: { full: number; bundle: number },
+  ) => Promise<void>,
+) {
+  const names = [
+    "BIGQUERY_SERVICE_ACCOUNT_JSON_BASE64",
+    "APOLLOS_API_KEY",
+    "GITHUB_TOKEN",
+    "UPSTASH_REDIS_REST_URL",
+    "UPSTASH_REDIS_REST_TOKEN",
+    "KV_REST_API_URL",
+    "KV_REST_API_TOKEN",
+    "VERCEL_ENV",
+  ];
+  const env = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  const fetch = globalThis.fetch;
+  const descriptor = Object.getOwnPropertyDescriptor(BigQuery.prototype, "query");
+  const records = new Map<string, string>();
+  const counts = { full: 0, bundle: 0 };
+  try {
+    for (const name of names) delete process.env[name];
+    Object.assign(process.env, {
+      BIGQUERY_SERVICE_ACCOUNT_JSON_BASE64: Buffer.from(
+        JSON.stringify({ client_email: "fixture@example.test", private_key: "fixture" }),
+      ).toString("base64"),
+      APOLLOS_API_KEY: "fixture-key",
+      GITHUB_TOKEN: "fixture-key",
+      UPSTASH_REDIS_REST_URL: "http://redis.local",
+      UPSTASH_REDIS_REST_TOKEN: "fixture-redis",
+    });
+    Object.defineProperty(BigQuery.prototype, "query", {
+      configurable: true,
+      value: async (options: { query: string }) => {
+        if (options.query.includes("INFORMATION_SCHEMA"))
+          return [[
+            { dataset_name: "apollos", table_name: "identifies", column_name: "timestamp" },
+            { dataset_name: "apollos", table_name: "identifies", column_name: "apollos_version" },
+          ]];
+        return [[{
+          church: "cedar",
+          build_church: null,
+          apollos_platform: "ios",
+          application_name: "Cedar",
+          bundle_id: "com.cedar.app",
+          apollos_version: "100",
+          latest_seen_at: "2026-12-01T00:00:00Z",
+        }]];
+      },
+    });
+    globalThis.fetch = async (url, init) => {
+      const target = String(url);
+      if (target.startsWith("http://redis.local")) {
+        const body = JSON.parse(String(init?.body));
+        const command = ([op, key, value]: string[]) => {
+          if (op === "get") return records.get(key) ?? null;
+          if (op === "set") {
+            records.set(key, value);
+            return "OK";
+          }
+          throw new Error(`Unexpected Redis operation: ${op}`);
+        };
+        return Response.json(Array.isArray(body[0])
+          ? body.map((entry: string[]) => ({ result: command(entry) }))
+          : { result: command(body) });
+      }
+      if (target.startsWith("https://api.github.com/")) return Response.json([]);
+      if (target.startsWith("https://cluster.apollos.app/graphql")) {
+        const query = JSON.parse(String(init?.body)).query as string;
+        if (query.includes("altSlugs")) counts.full++;
+        else counts.bundle++;
+        return churches(query);
+      }
+      if (target.startsWith("https://cluster.apollos.app/api/config/"))
+        return new Response("missing", { status: 404 });
+      throw new Error(`unexpected ${target}`);
+    };
+    await check(records, counts);
+  } finally {
+    globalThis.fetch = fetch;
+    if (descriptor) Object.defineProperty(BigQuery.prototype, "query", descriptor);
+    for (const [name, value] of Object.entries(env))
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+  }
+}
+const publishedApps = (records: Map<string, string>) =>
+  JSON.parse([...records.entries()].find(([key]) => key.endsWith(":apps"))![1]).data.rows[0];
+
+test("apps refresh reuses the in-flight church directory for store targets", async () => {
+  await appsRefresh(
+    () => Response.json({ data: { churches: [cedar] } }),
+    async (records, counts) => {
+      assert.deepEqual(await refreshSnapshot("apps"), { apps: 1, churches: 1 });
+      assert.deepEqual(counts, { full: 1, bundle: 0 });
+      assert.equal(publishedApps(records).deploy_target_count, 1);
+      assert.equal(publishedApps(records).build_church, "cedar");
+    },
+  );
+});
+
+test("apps refresh still resolves store targets when the church directory fails", async () => {
+  await appsRefresh(
+    (query) =>
+      query.includes("altSlugs")
+        ? new Response("unavailable", { status: 500 })
+        : Response.json({ data: { churches: [cedar] } }),
+    async (records, counts) => {
+      assert.deepEqual(await refreshSnapshot("apps"), { apps: 1, churches: 0 });
+      assert.deepEqual(counts, { full: 1, bundle: 1 });
+      assert.equal(publishedApps(records).deploy_target_count, 1);
+      assert.equal(publishedApps(records).build_church, "cedar");
+      assert.ok(![...records.keys()].some((key) => key.endsWith(":churches")));
+    },
+  );
 });
