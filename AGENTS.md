@@ -7,7 +7,7 @@ Next.js App Router / TypeScript application for Vercel. Read README.md before ch
 - `app/`: server-rendered dashboard pages; route handlers for OAuth, API-key metrics, Cron, CSV, and deployment controls.
 - `proxy.ts` / `lib/auth.ts`: fail-closed GitHub membership gate, PKCE/session cookies, API-key validation.
 - `lib/`: typed Linear/GitHub/Airflow/BigQuery/store clients, metrics, review queue, attribution, PTO, snapshots, notifications.
-- `lib/refresh.ts`: ordinary Cron refreshes for fleet, metrics, and apps.
+- `lib/refresh.ts`: ordinary Cron refreshes for fleet, metrics, reviews, and apps.
 - `workflows/refresh.ts`: durable regression attribution and notifications.
 - `config.yml` / `regression_overrides.yml`: existing configuration and manual attribution corrections.
 - `tests/*.test.ts`: Node's test runner via tsx. `tests/*.e2e.ts`: e2e browser tests, Luna via Vercel AI Gateway.
