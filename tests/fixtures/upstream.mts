@@ -91,6 +91,7 @@ const projects = [
   project("p7", "Legacy API sunset", ["Incomplete", "canceled"], {
     startDate: day(60), targetDate: day(30), lead: { displayName: people[3][1] },
   }),
+  project("p9", "Retired widget", ["Closed", "canceled"], { lead: { displayName: people[0][1] } }),
 ];
 
 const titles = [
