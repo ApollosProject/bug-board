@@ -24,7 +24,7 @@ Proof artifacts, .e2e/, .next/, local Workflow state, ad hoc service doubles, an
 
 - The repo is TypeScript, including `eslint.config.ts`. CI check **Typescript Only Please** fails on a newly added `.js` / `.jsx` / `.cjs` / `.mjs` file unless it has a comment saying why it must be JavaScript: `allow-javascript: <reason>`.
 - Prefer native Server Components, Suspense, URL filters, and forms over client state/data fetching.
-- Keep fleet/store work in Cron functions and blame work in Workflow steps. Those views only read fresh snapshots.
+- Keep fleet/store work in Cron functions and blame work in Workflow steps.
 - Extend existing YAML/types/helpers. Don't create additional team/config/route sources of truth.
 - Only explicitly named team API and Cron routes escape OAuth; their handlers must authenticate.
 - Keep health and `/team/stats` (aggregates only, no names, identifiers, or links) public; all hosted deployments and partially configured OAuth fail closed.
