@@ -152,10 +152,10 @@ async function Failures({ window, everyone }: { window: Window; everyone: boolea
       <div className="cards">
         <article><small>Change failure rate <span className="badge">30d</span></small>
           <strong className="metric-value">{summary?.author_regression_rate == null ? "Unknown" : `${summary.author_regression_rate}%`}</strong>
-          <small>{summary ? `${summary.authored_regression_count} introduced bugs in engineering PRs` : "Attribution refreshing"}</small></article>
+          <small>{summary ? `${summary.authored_regression_count} introduced bugs in engineering PRs` : "Attribution unavailable"}</small></article>
         <article><small>Customer-impacting priority bugs</small>
           <strong className="metric-value">{customer.length} / {bugs.length}</strong>
-          <small>{summary ? `${customer.filter((i) => introduced.has(i.identifier)).length} attributed to a merged PR` : "Attribution refreshing"}</small></article>
+          <small>{summary ? `${customer.filter((i) => introduced.has(i.identifier)).length} attributed to a merged PR` : "Attribution unavailable"}</small></article>
       </div>
       <Timing label="Recovery timing" rows={[
         { name: "Recovery to fix completed", values: fixed, detail: "Bug created → Linear completed" },
