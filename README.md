@@ -147,9 +147,6 @@ E2E_FIXTURES=1 npx e2e run tests/churches.e2e.ts --no-cache
 # Fixture review queue (also run in CI):
 E2E_FIXTURES=1 npx e2e run tests/reviews.e2e.ts --no-cache
 
-# What PR CI would run for this branch's commits:
-npx e2e list --changed-since origin/main
-
 # Already-running, populated local surface:
 E2E_BASE_URL=http://127.0.0.1:3000 E2E_DATA=1 \
   npx e2e run tests/data.e2e.ts --no-cache
