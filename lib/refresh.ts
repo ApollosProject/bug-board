@@ -61,13 +61,14 @@ export async function refreshSnapshot(
       throw error;
     }
   }
-  // The church directory rides along but settles on its own: either failure
-  // keeps that snapshot's previous value without blocking the other.
-  const [apps, directory] = await Promise.allSettled([
-    computeApps(),
-    churchDirectory(),
+  // One in-flight directory feeds store targets and the Churches snapshot.
+  // A failure keeps the previous snapshot and lets apps query bundles itself.
+  const directory = churchDirectory();
+  const [apps, churches] = await Promise.allSettled([
+    computeApps(directory),
+    directory,
   ]);
-  const listed = directory.status === "fulfilled" ? directory.value : [];
+  const listed = churches.status === "fulfilled" ? churches.value : [];
   if (listed.length)
     await writeSnapshot("churches", listed, 3600).catch(() =>
       console.warn("Church directory snapshot write unavailable"),
