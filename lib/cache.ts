@@ -12,6 +12,9 @@ export const redis = () => {
 // Preview and production never share refresh locks or snapshots.
 const key = (name: string) =>
   `bug-board:${process.env.VERCEL_ENV || "local"}:${process.env.VERCEL_ENV === "preview" ? process.env.VERCEL_URL || "preview" : "shared"}:v1:${name}`;
+// Fleet, metrics and reviews Cron run every five minutes (vercel.json) and a
+// fleet run can take about four; reads allow that before showing unavailable.
+export const CRON_SNAPSHOT_MAX_AGE = 600;
 export async function readSnapshot<T>(
   name: string,
   maxAge: number,

@@ -2,7 +2,7 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { completedIssues, contributors, openIssues, projects } from "./linear";
 import { completeDelivery, mergedPRs, reviewDecisionSeconds } from "./github";
-import { readSnapshot, redis, withinBudget, writeSnapshot } from "./cache";
+import { readSnapshot, redis, withinBudget, writeSnapshot, CRON_SNAPSHOT_MAX_AGE } from "./cache";
 import {
   comparisons,
   done,
@@ -73,7 +73,7 @@ export const report = cache(async (query: string): Promise<Report> => {
   const search = Object.fromEntries(new URLSearchParams(query));
   const window = timeWindow(search);
   if (window.preset_days !== null && window.preset_days <= 30) {
-    const snapshot = await readSnapshot<Report>("metrics", 180);
+    const snapshot = await readSnapshot<Report>("metrics", CRON_SNAPSHOT_MAX_AGE);
     if (snapshot && window.preset_days === 30) return snapshot;
     if (snapshot?.members) {
       const selected = timeWindow(search, Date.parse(snapshot.window.before));
@@ -110,7 +110,7 @@ export const reportFor = (window: Window) =>
   report(new URLSearchParams(window.query).toString());
 export const openWork = cache(async () => {
   if (process.env.VERCEL_ENV) {
-    const snapshot = await readSnapshot<Issue[]>("open-issues", 180);
+    const snapshot = await readSnapshot<Issue[]>("open-issues", CRON_SNAPSHOT_MAX_AGE);
     if (snapshot) return snapshot;
     if (process.env.VERCEL_ENV !== "preview")
       throw new Error(
@@ -122,7 +122,7 @@ export const openWork = cache(async () => {
 });
 // Production serves only the small Cron snapshot; previews and local development compute it.
 export async function currentTeamStats() {
-  const saved = await readSnapshot<ReturnType<typeof teamStats>>("team-stats", 180);
+  const saved = await readSnapshot<ReturnType<typeof teamStats>>("team-stats", CRON_SNAPSHOT_MAX_AGE);
   if (saved) return saved;
   if (process.env.VERCEL_ENV === "production")
     throw new Error("Team stats are refreshing. Configure Cron and Upstash Redis.");
@@ -256,7 +256,7 @@ export async function personPayload(slug: string, window: Window) {
 export const daysSince = (value: string, now = Date.now()) =>
   Math.max(0, Math.floor((now - Date.parse(value)) / DAY));
 export const projectDashboard = cache(async () => {
-  const snapshot = await readSnapshot<Project[]>("projects", 180);
+  const snapshot = await readSnapshot<Project[]>("projects", CRON_SNAPSHOT_MAX_AGE);
   if (snapshot) return snapshot;
   if (process.env.VERCEL_ENV === "preview")
     return unstable_cache(projects, ["preview-projects-v1", process.env.VERCEL_URL || "preview"], { revalidate: 60 })();

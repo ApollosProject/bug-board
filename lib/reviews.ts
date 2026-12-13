@@ -2,7 +2,7 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { config, people } from "./config";
 import { openPRs } from "./github";
-import { readSnapshot } from "./cache";
+import { readSnapshot, CRON_SNAPSHOT_MAX_AGE } from "./cache";
 import { issuesByNumber, issuesLinkedTo } from "./linear";
 import type { Issue, PullRequest } from "./types";
 export function ticketNumber(pr: Pick<PullRequest, "headRefName" | "title">) {
@@ -151,7 +151,7 @@ export function reviewRows(
     );
 }
 const currentReviewQueue = cache(async () => {
-  const snapshot = await readSnapshot<ReviewRow[]>("reviews", 180);
+  const snapshot = await readSnapshot<ReviewRow[]>("reviews", CRON_SNAPSHOT_MAX_AGE);
   if (snapshot) {
     // Recalculate ages from event timestamps rather than freezing the displayed wait.
     return reviewRows(snapshot.map((row) => row.pr), new Map(

@@ -21,7 +21,7 @@ import {
   type Metrics,
 } from "./metrics";
 import { DAY, date, timeWindow } from "./window";
-import { claim, readSnapshot, release, snapshotOnce } from "./cache";
+import { claim, readSnapshot, release, snapshotOnce, CRON_SNAPSHOT_MAX_AGE } from "./cache";
 import { activeChangeRequests, ciState, reviewQueue, type ReviewRow } from "./reviews";
 import type { Issue, PullRequest } from "./types";
 const escape = (s: string) =>
@@ -184,7 +184,7 @@ export function reviewReminders(rows: ReviewRow[], now = Date.now(), metrics: Re
 export async function staleMessage() {
   // GitHub's -review:approved search also drops PRs with one approval and another pending review.
   const [queue, open, report] = await Promise.all([
-    reviewQueue(true), openWork(), readSnapshot<Report>("metrics", 180),
+    reviewQueue(true), openWork(), readSnapshot<Report>("metrics", CRON_SNAPSHOT_MAX_AGE),
   ]);
   const metrics = report ? Object.fromEntries(engineers.map((slug) => [slug,
     personMetrics(slug, report.completed, report.prs, report.projects, report.window),
