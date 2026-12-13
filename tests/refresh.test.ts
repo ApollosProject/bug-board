@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BigQuery } from "@google-cloud/bigquery";
 import { GET, maxDuration } from "../app/api/cron/[job]/route";
+import { CRON_SNAPSHOT_MAX_AGE } from "../lib/cache";
 import { evaluateFleet, fleetHeartbeat, fleetInventory } from "../lib/fleet";
 import { refreshSnapshot } from "../lib/refresh";
 import { cachedReviewQueue, reviewRows } from "../lib/reviews";
@@ -92,7 +93,7 @@ test("review Cron publishes one complete snapshot for all queue variants; page r
     fail = true;
     assert.equal((await request("reviews")).status, 503);
     assert.equal(records.get(key), published, "Failed refresh must not overwrite a complete snapshot");
-    clock += 181000;
+    clock += CRON_SNAPSHOT_MAX_AGE * 1000 + 1000;
     const after = integrationCalls;
     await assert.rejects(cachedReviewQueue(true), /Review queue is refreshing/);
     assert.equal(integrationCalls, after, "Missing production snapshots must not start request-time polling");

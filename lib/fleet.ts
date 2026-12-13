@@ -1,6 +1,6 @@
 import { mapConcurrent, requestJson, UpstreamError } from "./http";
 import type { Dag, Fleet } from "./types";
-import { readSnapshot, unknownCount } from "./cache";
+import { readSnapshot, unknownCount, CRON_SNAPSHOT_MAX_AGE } from "./cache";
 type Run = { state?: string; dag_run_id?: string };
 type Evaluation = {
   latest: string;
@@ -204,7 +204,7 @@ export async function fleetHeartbeat(status: Fleet["status"], detail = "") {
   if (!response.ok) throw new Error("Fleet heartbeat unavailable");
 }
 export async function fleetDashboard() {
-  const cached = await readSnapshot<Fleet>("fleet", 180);
+  const cached = await readSnapshot<Fleet>("fleet", CRON_SNAPSHOT_MAX_AGE);
   if (cached) return cached;
   if (
     process.env.NODE_ENV === "development" &&
