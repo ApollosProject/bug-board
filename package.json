@@ -15,7 +15,7 @@
     "e2e": "e2e run"
   },
   "dependencies": {
-    "@google-cloud/bigquery": "^9.6.1",
+    "@google-cloud/bigquery": "^9.7.1",
     "@upstash/redis": "^1.41.1",
     "@vercel/analytics": "^2.0.1",
     "google-auth-library": "^11.3.4",
