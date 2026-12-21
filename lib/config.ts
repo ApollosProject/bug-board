@@ -14,7 +14,7 @@ type Config = {
   github_orgs: string[];
   automated_reviewers?: string[];
   people: Record<string, Person>;
-  platforms: Record<string, { lead?: string; developers: string[] }>;
+  platforms: string[];
 };
 export const config = YAML.parse(
   // BUG_BOARD_CONFIG swaps in the public-safe fixture roster for local e2e runs.
