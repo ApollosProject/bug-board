@@ -35,7 +35,9 @@ test("team metrics show fixture roster, sort, pipeline, person drill-down, and C
     ignoreCase: true,
   });
   const merged = async (row: number) =>
-    Number(((await rows.nth(row).textContent()) || "").match(/\d+/)?.[0]);
+    Number(
+      (await rows.nth(row).getByRole("cell").nth(0).textContent()) || "",
+    );
   expect(await merged(1)).toBeGreaterThan(await merged(4));
   expect(await merged(4)).toBeGreaterThan(0);
   await app.screenshot("team-metrics");
@@ -46,9 +48,11 @@ test("team metrics show fixture roster, sort, pipeline, person drill-down, and C
   await expect(rows.nth(1)).not.toContainText("Avery Example");
   const approvedCount = async (name: string) =>
     Number(
-      (
-        (await rows.filter({ hasText: name }).textContent()) || ""
-      ).match(/\d+/g)?.[1],
+      (await rows
+        .filter({ hasText: name })
+        .getByRole("cell")
+        .nth(1)
+        .textContent()) || "",
     );
   expect(await approvedCount("Drew Placeholder")).toBeGreaterThan(
     await approvedCount("Avery Example"),
