@@ -23,13 +23,11 @@ const slugForLogin = (login: string) =>
   Object.keys(people).find(
     (key) => people[key].github_username.toLowerCase() === login.toLowerCase(),
   );
-// Show configured people by name, as the filters do.
 const nameFor = (login = "") => {
   const slug = slugForLogin(login);
   return slug ? personName(slug) : login;
 };
-// Queue filters on any value in the URL, so the control must show it too.
-// "For me" sends a GitHub login, which may belong to someone outside config.
+// "For me" can send a login outside config, so an unlisted value gets its own option.
 function PersonFilter({
   name,
   value,

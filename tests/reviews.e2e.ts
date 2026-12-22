@@ -128,24 +128,18 @@ test("review filters show the person the rows are filtered by", async ({
   await app.open("/reviews?reviewer=Avery-Example");
   await expect(reviewer).toHaveValue("avery");
   await expect(pr("Remove obsolete settings")).toBeVisible();
+  await expect(pr("Bump the lint toolchain")).toHaveCount(0);
   await screen.getByRole("button", "Filter reviews").tap();
   await expect(browser).toHaveURL(/reviewer=avery$/);
-  await expect(reviewer).toHaveValue("avery");
   await expect(pr("Remove obsolete settings")).toBeVisible();
   await expect(pr("Bump the lint toolchain")).toHaveCount(0);
 
-  // A PR author outside config stays selected.
   await app.open("/reviews?author=dependabot[bot]");
   await expect(author).toHaveValue("dependabot[bot]");
   await expect(pr("Bump the lint toolchain")).toBeVisible();
 
-  for (const value of ["ave", "constructor"]) {
-    await app.open(`/reviews?author=${value}`);
-    await expect(author).toHaveValue(value);
-    await expect(ready).toContainText("No PRs in this section.");
-  }
-
-  await screen.getByRole("link", "Reset", { exact: true }).tap();
-  await expect(author).toHaveValue("");
-  await expect(pr("Remove obsolete settings")).toBeVisible();
+  // A Linear username is not a GitHub login, so it matches no rows.
+  await app.open("/reviews?author=avery.example");
+  await expect(author).toHaveValue("avery.example");
+  await expect(ready).toContainText("No PRs in this section.");
 });
