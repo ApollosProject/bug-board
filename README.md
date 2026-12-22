@@ -52,7 +52,7 @@ Complete Linear assignment/status histories cache for one hour per issue update 
 
 | Snapshot | Maximum accepted age |
 | --- | --- |
-| Fleet, team metrics, team stats, projects, open issues, review queue | 180 seconds |
+| Fleet, team metrics, team stats, projects, open issues, review queue | 600 seconds |
 | Apps | 300 seconds |
 | Regression summary | 24 hours |
 | Published store builds | 30 minutes (quota backoff: 1 hour) |
