@@ -79,6 +79,11 @@ jobs:
           E2E_FIXTURES: "1"
           GITHUB_TOKEN: ${{ github.token }}
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+      - run: npx e2e run tests/team.e2e.ts --no-cache $CHANGED_SINCE
+        env:
+          E2E_FIXTURES: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
