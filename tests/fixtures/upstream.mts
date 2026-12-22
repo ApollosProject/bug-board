@@ -1,6 +1,6 @@
 // Public-safe service double for `npm run start:fixtures`: answers Linear, GitHub,
 // Airflow, the PTO feed, and Upstash Redis with fake data relative to now, seeds
-// the church directory snapshot, and blocks every other outbound request.
+// the church directory and apps snapshots, and blocks every other outbound request.
 // Production code runs unchanged.
 if (process.env.VERCEL || process.env.VERCEL_ENV) throw new Error("Fixtures never run on Vercel");
 // Set before Next loads .env files, which never override existing values.
@@ -281,6 +281,34 @@ const churches = [
 store.set("bug-board:local:shared:v1:churches", {
   value: JSON.stringify({ at: now, data: churches }), expires: 0,
 });
+// Pages read the snapshot the apps refresh writes. Deploy stays disabled without GITHUB_ACTIONS_TOKEN.
+const apps = {
+  rows: [
+    {
+      church: "fixture_church_01", application_name: "Cedar Creek", bundle_id: "com.cedarcreek.app",
+      apollos_platform: "ios", apollos_version: "42", version_status_label: "Up to date",
+      freshness_display: "42", comparison_display: "v2026.12.01.01", comparison_detail: "Runtime 42",
+      is_outdated: false,
+    },
+    {
+      church: "harbor_chapel", application_name: "Harbor Chapel", bundle_id: "com.harborchapel.app",
+      apollos_platform: "android", apollos_version: "40", version_status_label: "Behind",
+      freshness_display: "40", comparison_display: "v2026.12.01.01", comparison_detail: "Runtime 42",
+      is_outdated: true,
+    },
+    {
+      church: "fixture_church_01", application_name: "Roku", bundle_id: "roku",
+      apollos_platform: "roku", apollos_version: "roku-v2026.12.01.01", version_status_label: "Up to date",
+      freshness_display: "roku-v2026.12.01.01", comparison_display: "roku-v2026.12.01.01",
+      is_outdated: false,
+    },
+  ],
+  checked_at: iso(now),
+  lookback_days: 30,
+};
+store.set("bug-board:local:shared:v1:apps", {
+  value: JSON.stringify({ at: now, data: apps }), expires: 0,
+});
 const live = (key: string) => {
   const entry = store.get(key);
   if (entry?.expires && entry.expires < Date.now()) store.delete(key);
@@ -289,7 +317,16 @@ const live = (key: string) => {
 function redis([name, ...args]: (string | number)[]) {
   const key = String(args[0]), options = args.slice(2).map((o) => String(o).toLowerCase());
   switch (String(name).toLowerCase()) {
-    case "get": return live(key)?.value ?? null;
+    case "get": {
+      const value = live(key)?.value ?? null;
+      // appsDashboard() drops snapshots older than 300s; keep the seeded apps record readable.
+      if (key === "bug-board:local:shared:v1:apps" && typeof value === "string") {
+        const record = JSON.parse(value) as { at: number };
+        record.at = Date.now();
+        return JSON.stringify(record);
+      }
+      return value;
+    }
     case "set": {
       if (options.includes("nx") && live(key)) return null;
       const ex = options.indexOf("ex");
