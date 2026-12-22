@@ -156,6 +156,9 @@ E2E_FIXTURES=1 npx e2e run tests/dags.e2e.ts --no-cache
 # Fixture team metrics (also run in CI):
 E2E_FIXTURES=1 npx e2e run tests/team.e2e.ts --no-cache
 
+# Fixture home dashboard (also run in CI):
+E2E_FIXTURES=1 npx e2e run tests/home.e2e.ts --no-cache
+
 # Already-running, populated local surface:
 E2E_BASE_URL=http://127.0.0.1:3000 E2E_DATA=1 \
   npx e2e run tests/data.e2e.ts --no-cache
