@@ -317,7 +317,16 @@ const live = (key: string) => {
 function redis([name, ...args]: (string | number)[]) {
   const key = String(args[0]), options = args.slice(2).map((o) => String(o).toLowerCase());
   switch (String(name).toLowerCase()) {
-    case "get": return live(key)?.value ?? null;
+    case "get": {
+      const value = live(key)?.value ?? null;
+      // appsDashboard() drops snapshots older than 300s; keep the seeded apps record readable.
+      if (key === "bug-board:local:shared:v1:apps" && typeof value === "string") {
+        const record = JSON.parse(value) as { at: number };
+        record.at = Date.now();
+        return JSON.stringify(record);
+      }
+      return value;
+    }
     case "set": {
       if (options.includes("nx") && live(key)) return null;
       const ex = options.indexOf("ex");
