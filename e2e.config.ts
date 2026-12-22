@@ -42,6 +42,7 @@ export default {
           "tests/projects.e2e.ts",
           "tests/dags.e2e.ts",
           "tests/team.e2e.ts",
+          "tests/home.e2e.ts",
         ]
       : []),
   ],
