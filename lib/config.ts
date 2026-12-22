@@ -43,6 +43,12 @@ export function slugFor(...names: (string | undefined)[]) {
     ),
   );
 }
+// Match GitHub usernames only: PR authors include people outside config whose
+// logins may equal other aliases.
+export const slugForLogin = (login: string) =>
+  Object.keys(people).find(
+    (key) => people[key].github_username.toLowerCase() === login.toLowerCase(),
+  );
 export const priorityLabels: Record<number, string> = {
   0: "No priority",
   1: "Urgent",

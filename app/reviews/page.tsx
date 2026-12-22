@@ -8,7 +8,7 @@ import {
   TableScroll,
 } from "@/components/dashboard";
 import { session } from "@/lib/auth";
-import { people, personName, priorityLabels } from "@/lib/config";
+import { people, personName, priorityLabels, slugForLogin } from "@/lib/config";
 import { cachedReviewQueue } from "@/lib/reviews";
 import { mergeBlocker } from "@/lib/pipeline";
 import { emptyReviewsFilterQuery, param, queryString } from "@/lib/window";
@@ -17,12 +17,6 @@ import type { Search } from "@/lib/types";
 export const metadata = { title: "Reviews" };
 export const maxDuration = 300;
 const loginFor = (value: string) => people[value]?.github_username || value;
-// Match GitHub usernames only: PR authors include people outside config whose
-// logins may equal other aliases.
-const slugForLogin = (login: string) =>
-  Object.keys(people).find(
-    (key) => people[key].github_username.toLowerCase() === login.toLowerCase(),
-  );
 const nameFor = (login = "") => {
   const slug = slugForLogin(login);
   return slug ? personName(slug) : login;
