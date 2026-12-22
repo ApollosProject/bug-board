@@ -13,7 +13,7 @@ const agent = {
   context:
     "Bug Board is a read-only engineering dashboard. Navigate and filter only. Never click deploy, confirm deployment, sign in, or log out. Missing integration credentials must show unavailable, not fabricated zero metrics." +
     (process.env.E2E_FIXTURES === "1"
-      ? " This build serves fake fixture people, issues, PRs, projects, PTO, DAGs, and churches. Apps and regression cards have no fixture and correctly show unavailable or refreshing. Linear and GitHub links point at fake URLs: do not follow or report external linear.app or github.com links."
+      ? " This build serves fake fixture people, issues, PRs, projects, PTO, DAGs, churches, and apps. Regression cards have no fixture and correctly show unavailable or refreshing. Linear and GitHub links point at fake URLs: do not follow or report external linear.app or github.com links."
       : ""),
 };
 // With --changed-since (PR CI only), Jev leaves out the tests the diff can't
@@ -43,6 +43,7 @@ export default {
           "tests/dags.e2e.ts",
           "tests/team.e2e.ts",
           "tests/home.e2e.ts",
+          "tests/apps.e2e.ts",
         ]
       : []),
   ],
