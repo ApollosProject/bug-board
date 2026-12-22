@@ -17,14 +17,44 @@ import type { Search } from "@/lib/types";
 export const metadata = { title: "Reviews" };
 export const maxDuration = 300;
 const loginFor = (value: string) => people[value]?.github_username || value;
-// Show configured people by name, as the filters do. Match GitHub usernames only:
-// PR authors include people outside config whose logins may equal other aliases.
-const nameFor = (login = "") => {
-  const slug = Object.keys(people).find(
+// Match GitHub usernames only: PR authors include people outside config whose
+// logins may equal other aliases.
+const slugForLogin = (login: string) =>
+  Object.keys(people).find(
     (key) => people[key].github_username.toLowerCase() === login.toLowerCase(),
   );
+// Show configured people by name, as the filters do.
+const nameFor = (login = "") => {
+  const slug = slugForLogin(login);
   return slug ? personName(slug) : login;
 };
+// Queue filters on any value in the URL, so the control must show it too.
+// "For me" sends a GitHub login, which may belong to someone outside config.
+function PersonFilter({
+  name,
+  value,
+  everyone,
+}: {
+  name: string;
+  value: string;
+  everyone: string;
+}) {
+  const slugs = Object.keys(people).sort();
+  const selected = slugs.includes(value) ? value : slugForLogin(value) || value;
+  return (
+    <select name={name} defaultValue={selected}>
+      <option value="">{everyone}</option>
+      {selected && !slugs.includes(selected) && (
+        <option value={selected}>{selected}</option>
+      )}
+      {slugs.map((slug) => (
+        <option key={slug} value={slug}>
+          {personName(slug)}
+        </option>
+      ))}
+    </select>
+  );
+}
 const queueFailure = (error: unknown) =>
   error instanceof UpstreamError
     ? `${error.message}. Partial results are not presented as ready; reload to try again.`
@@ -155,29 +185,19 @@ export default async function Reviews({
       >
         <label>
           Author
-          <select name="author" defaultValue={param(search, "author")}>
-            <option value="">Everyone</option>
-            {Object.keys(people)
-              .sort()
-              .map((slug) => (
-                <option key={slug} value={slug}>
-                  {personName(slug)}
-                </option>
-              ))}
-          </select>
+          <PersonFilter
+            name="author"
+            value={param(search, "author")}
+            everyone="Everyone"
+          />
         </label>
         <label>
           Reviewer
-          <select name="reviewer" defaultValue={param(search, "reviewer")}>
-            <option value="">Anyone</option>
-            {Object.keys(people)
-              .sort()
-              .map((slug) => (
-                <option key={slug} value={slug}>
-                  {personName(slug)}
-                </option>
-              ))}
-          </select>
+          <PersonFilter
+            name="reviewer"
+            value={param(search, "reviewer")}
+            everyone="Anyone"
+          />
         </label>
         <label className="checkbox">
           <input
