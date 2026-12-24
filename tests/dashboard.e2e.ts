@@ -196,7 +196,7 @@ test("review filters stay in sync after Back and reload", async ({
   await screen.getByRole("button", "Filter reviews").tap();
   await expect(browser).toHaveURL(/author=brandon/);
   await browser.back();
-  await expect(browser).toHaveURL(/author=&reviewer=&approved=1/);
+  await expect(browser).toHaveURL(/\/reviews\?approved=1$/);
   await expect(reviewer).toHaveValue("");
   await browser.reload();
   await expect(screen.getByLabel("Author", { exact: true })).toHaveValue("");

@@ -74,3 +74,42 @@ test("review queue keeps blocked pull requests out of ready", async ({
     approved.getByRole("link", "Feed query speedup", { exact: true }),
   ).toHaveCount(0);
 });
+
+test("clearing review filters returns the default /reviews URL", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  const author = screen.getByLabel("Author", { exact: true });
+  const reviewer = screen.getByLabel("Reviewer", { exact: true });
+  const filter = screen.getByRole("button", "Filter reviews");
+  const ready = screen.getByRole("region", "Ready for Review pull requests");
+
+  await app.open("/reviews");
+  await reviewer.selectOption({ value: "blake" });
+  await filter.tap();
+  await expect(browser).toHaveURL(/reviewer=blake$/);
+  await reviewer.selectOption({ value: "" });
+  await filter.tap();
+  await expect(browser).toHaveURL(/\/reviews$/);
+  await expect(reviewer).toHaveValue("");
+  await expect(
+    ready.getByRole("link", "Bump the lint toolchain", { exact: true }),
+  ).toBeVisible();
+
+  // An author filter stays when only the reviewer is cleared.
+  await author.selectOption({ value: "avery" });
+  await reviewer.selectOption({ value: "blake" });
+  await filter.tap();
+  await expect(browser).toHaveURL(/author=avery&reviewer=blake$/);
+  await reviewer.selectOption({ value: "" });
+  await filter.tap();
+  await expect(browser).toHaveURL(/\/reviews\?author=avery$/);
+  await expect(author).toHaveValue("avery");
+
+  await app.open("/reviews?approved=1&author=&reviewer=");
+  await expect(browser).toHaveURL(/\/reviews\?approved=1$/);
+  await expect(
+    screen.getByRole("region", "Approved pull requests"),
+  ).toBeVisible();
+});
