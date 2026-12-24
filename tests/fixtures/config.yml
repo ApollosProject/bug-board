@@ -29,13 +29,6 @@ people:
     linear_username: emery.fixture
     github_username: emery-fixture
 platforms:
-  mobile:
-    lead: avery
-    developers:
-      - blake
-  web:
-    lead: casey
-    developers: []
-  roku:
-    lead: emery
-    developers: []
+  - mobile
+  - web
+  - roku

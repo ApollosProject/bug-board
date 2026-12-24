@@ -71,32 +71,13 @@ people:
     github_username: Lepozepo
 
 platforms:
-  crossroads:
-    lead: dylan
-    developers: []
-  mobile:
-    developers: []
-  tv:
-    developers: []
-  roku:
-    lead: andy
-    developers: []
-  web:
-    lead: nathan
-    developers: []
-  admin:
-    lead: nathan
-    developers:
-      - austin
-  cluster:
-    lead: vincent
-    developers: []
-  rock-plugin:
-    lead: vincent
-    developers: []
-  shovel:
-    lead: vincent
-    developers: []
-  transcriptions:
-    lead: vincent
-    developers: []
+  - crossroads
+  - mobile
+  - tv
+  - roku
+  - web
+  - admin
+  - cluster
+  - rock-plugin
+  - shovel
+  - transcriptions
