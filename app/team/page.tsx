@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import {
   Heading,
@@ -9,7 +10,7 @@ import {
 } from "@/components/dashboard";
 import { reportFor, sortedTeam } from "@/lib/reports";
 import { teamColumns, type TeamKey } from "@/lib/metrics";
-import { param, queryString, timeWindow } from "@/lib/window";
+import { param, queryString, reversedWindowQuery, timeWindow } from "@/lib/window";
 import type { Search, Window } from "@/lib/types";
 import { Pipeline } from "@/components/pipeline";
 export const metadata = { title: "Team" };
@@ -86,7 +87,9 @@ export default async function Team({
 }) {
   const search = await searchParams,
     window = timeWindow(search),
-    everyone = param(search, "everyone") === "1";
+    canonical = reversedWindowQuery(search, window);
+  if (canonical) redirect(`/team?${canonical}`);
+  const everyone = param(search, "everyone") === "1";
   return (
     <>
       <Heading

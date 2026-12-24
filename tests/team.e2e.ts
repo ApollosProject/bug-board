@@ -123,6 +123,12 @@ test("team metrics show fixture roster, sort, pipeline, person drill-down, and C
   await expect(screen.getByText("No work in this section.")).toHaveCount(0);
   await app.screenshot("team-avery");
 
+  await screen.getByLabel("Start").fill("2026-12-25");
+  await screen.getByLabel("End").fill("2026-12-20");
+  await screen.getByRole("button", "Apply dates").tap();
+  await expect(browser).toHaveURL(/\/team\/avery\?start=2026-12-20&end=2026-12-25/);
+  await expect(screen.getByRole("heading", /Delivery · 2026-12-20 – 2026-12-25/)).toBeVisible();
+
   const csv = await fetch(new URL("/team.csv", app.baseUrl));
   expect(csv.status).toBe(200);
   expect(csv.headers.get("content-type")).toContain("text/csv");
