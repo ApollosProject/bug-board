@@ -1,6 +1,7 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import type { Issue, Search, Window } from "@/lib/types";
-import { timeWindow } from "@/lib/window";
+import { reversedWindowQuery, timeWindow } from "@/lib/window";
 import { openWork, reportFor } from "@/lib/reports";
 import { isPriorityBug, isWork, resolution } from "@/lib/metrics";
 import { personName, priorityLabels, slugFor } from "@/lib/config";
@@ -92,7 +93,10 @@ export default async function Home({
 }: {
   searchParams: Promise<Search>;
 }) {
-  const window = timeWindow(await searchParams);
+  const search = await searchParams,
+    window = timeWindow(search),
+    canonical = reversedWindowQuery(search, window);
+  if (canonical) redirect(`/?${canonical}`);
   return (
     <>
       <Heading

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { timeWindow } from "../lib/window";
+import { reversedWindowQuery, timeWindow } from "../lib/window";
 import {
   assignmentDays,
   blocked,
@@ -324,6 +324,21 @@ test("windows use inclusive calendar days and UTC exclusive upper bounds", () =>
   assert.equal(w.days, 7);
   assert.equal(w.after, "2026-09-01T00:00:00.000Z");
   assert.equal(w.before, "2026-09-08T00:00:00.000Z");
+  assert.equal(
+    reversedWindowQuery(
+      { start: "2026-09-07", end: "2026-09-01", sort: "-prs_reviewed" },
+      w,
+    ),
+    "sort=-prs_reviewed&start=2026-09-01&end=2026-09-07",
+  );
+  assert.equal(
+    reversedWindowQuery({ start: "2026-09-01", end: "2026-09-07" }, w),
+    null,
+  );
+  assert.equal(
+    reversedWindowQuery({ days: "30" }, timeWindow({ days: "30" }, now)),
+    null,
+  );
   assert.equal(
     timeWindow({ start: "2026-02-30", end: "2026-03-01" }, now).preset_days,
     30,

@@ -50,3 +50,20 @@ export const inWindow = (value: string | undefined, w: Window) =>
   Date.parse(value) < Date.parse(w.before);
 export const queryString = (search: Record<string, string>) =>
   new URLSearchParams(search).toString();
+
+export function reversedWindowQuery(search: Search, window: Window) {
+  if (
+    window.preset_days !== null ||
+    param(search, "start") <= param(search, "end")
+  )
+    return null;
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(search)) {
+    if (key === "start" || key === "end") continue;
+    for (const item of Array.isArray(value) ? value : value ? [value] : [])
+      params.append(key, item);
+  }
+  params.set("start", window.start);
+  params.set("end", window.end);
+  return params.toString();
+}

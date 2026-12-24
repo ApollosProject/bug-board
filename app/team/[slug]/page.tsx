@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   Heading,
   GroupedIssues,
@@ -15,7 +15,7 @@ import {
   reportFor,
 } from "@/lib/reports";
 import { supportSlugs, platformFor } from "@/lib/metrics";
-import { timeWindow } from "@/lib/window";
+import { reversedWindowQuery, timeWindow } from "@/lib/window";
 import type { Search, Window } from "@/lib/types";
 import { Regressions } from "@/components/regressions";
 async function Work({ slug }: { slug: string }) {
@@ -141,7 +141,10 @@ export default async function Person({
 }) {
   const { slug } = await params;
   if (!Object.hasOwn(people, slug)) notFound();
-  const window = timeWindow(await searchParams);
+  const search = await searchParams,
+    window = timeWindow(search),
+    canonical = reversedWindowQuery(search, window);
+  if (canonical) redirect(`/team/${slug}?${canonical}`);
   return (
     <>
       <Heading
