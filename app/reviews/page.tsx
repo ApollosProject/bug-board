@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
   Heading,
@@ -10,7 +11,7 @@ import { session } from "@/lib/auth";
 import { people, personName, priorityLabels } from "@/lib/config";
 import { cachedReviewQueue } from "@/lib/reviews";
 import { mergeBlocker } from "@/lib/pipeline";
-import { param, queryString } from "@/lib/window";
+import { emptyReviewsFilterQuery, param, queryString } from "@/lib/window";
 import { UpstreamError } from "@/lib/http";
 import type { Search } from "@/lib/types";
 export const metadata = { title: "Reviews" };
@@ -128,7 +129,10 @@ export default async function Reviews({
   searchParams: Promise<Search>;
 }) {
   const search = await searchParams,
-    approved = param(search, "approved") === "1",
+    canonical = emptyReviewsFilterQuery(search);
+  if (canonical !== null)
+    redirect(canonical ? `/reviews?${canonical}` : "/reviews");
+  const approved = param(search, "approved") === "1",
     viewer = await session();
   const query = Object.fromEntries(
     ["author", "reviewer", "approved"]

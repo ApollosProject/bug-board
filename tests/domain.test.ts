@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { timeWindow } from "../lib/window";
+import { emptyReviewsFilterQuery, timeWindow } from "../lib/window";
 import {
   assignmentDays,
   blocked,
@@ -980,4 +980,34 @@ test("church lookup matches names and slugs as whole words", () => {
   assert.equal(roku.apps.length, 0);
   assert.deepEqual(activity.dags.map((d) => d.dag_id), ["cedar_creek_backfill_rock_people_dag"]);
   assert.deepEqual(activity.issues.map((i) => i.id), ["a", "c"]);
+});
+
+test("reviews URLs drop empty author and reviewer parameters", () => {
+  // Clearing Reviewer submits author= and reviewer=.
+  assert.equal(emptyReviewsFilterQuery({ author: "", reviewer: "" }), "");
+  assert.equal(emptyReviewsFilterQuery({ author: "" }), "");
+  // Active filters and other parameters are kept.
+  assert.equal(
+    emptyReviewsFilterQuery({ author: "avery", reviewer: "" }),
+    "author=avery",
+  );
+  assert.equal(
+    emptyReviewsFilterQuery({ author: "", reviewer: "blake", approved: "1" }),
+    "reviewer=blake&approved=1",
+  );
+  assert.equal(
+    emptyReviewsFilterQuery({ author: "", reviewer: "", approved: "1" }),
+    "approved=1",
+  );
+  assert.equal(
+    emptyReviewsFilterQuery({ author: "", tag: ["a", "b"] }),
+    "tag=a&tag=b",
+  );
+  // Canonical URLs are left alone.
+  assert.equal(emptyReviewsFilterQuery({}), null);
+  assert.equal(emptyReviewsFilterQuery({ reviewer: "blake" }), null);
+  assert.equal(
+    emptyReviewsFilterQuery({ author: "avery", approved: "1" }),
+    null,
+  );
 });

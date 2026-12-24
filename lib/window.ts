@@ -50,3 +50,18 @@ export const inWindow = (value: string | undefined, w: Window) =>
   Date.parse(value) < Date.parse(w.before);
 export const queryString = (search: Record<string, string>) =>
   new URLSearchParams(search).toString();
+
+// The Reviews GET form submits author and reviewer even when set to Everyone or
+// Anyone, leaving empty parameters. Return the query with those dropped (other
+// parameters kept), or null when the URL is already canonical.
+export function emptyReviewsFilterQuery(search: Search) {
+  const empty = ["author", "reviewer"].filter((key) => search[key] === "");
+  if (!empty.length) return null;
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(search)) {
+    if (empty.includes(key)) continue;
+    for (const item of Array.isArray(value) ? value : value ? [value] : [])
+      params.append(key, item);
+  }
+  return params.toString();
+}
