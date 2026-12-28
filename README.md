@@ -54,6 +54,7 @@ Complete Linear assignment/status histories cache for one hour per issue update 
 | --- | --- |
 | Fleet, team metrics, team stats, projects, open issues, review queue | 600 seconds |
 | Apps | 300 seconds |
+| BigQuery app observations | 1 hour (Segment loads BigQuery about twice a day) |
 | Regression summary | 24 hours |
 | Published store builds | 30 minutes (quota backoff: 1 hour) |
 

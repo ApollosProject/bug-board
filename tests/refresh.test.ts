@@ -370,6 +370,7 @@ async function appsRefresh(
   check: (
     records: Map<string, string>,
     counts: { full: number; bundle: number },
+    analytics: { reads: number; empty: boolean },
   ) => Promise<void>,
 ) {
   const names = [
@@ -381,12 +382,14 @@ async function appsRefresh(
     "KV_REST_API_URL",
     "KV_REST_API_TOKEN",
     "VERCEL_ENV",
+    "APP_VERSIONS_LOOKBACK_DAYS",
   ];
   const env = Object.fromEntries(names.map((name) => [name, process.env[name]]));
   const fetch = globalThis.fetch;
   const descriptor = Object.getOwnPropertyDescriptor(BigQuery.prototype, "query");
   const records = new Map<string, string>();
   const counts = { full: 0, bundle: 0 };
+  const analytics = { reads: 0, empty: false };
   try {
     for (const name of names) delete process.env[name];
     Object.assign(process.env, {
@@ -406,6 +409,8 @@ async function appsRefresh(
             { dataset_name: "apollos", table_name: "identifies", column_name: "timestamp" },
             { dataset_name: "apollos", table_name: "identifies", column_name: "apollos_version" },
           ]];
+        analytics.reads++;
+        if (analytics.empty) return [[]];
         return [[{
           church: "cedar",
           build_church: null,
@@ -444,7 +449,7 @@ async function appsRefresh(
         return new Response("missing", { status: 404 });
       throw new Error(`unexpected ${target}`);
     };
-    await check(records, counts);
+    await check(records, counts, analytics);
   } finally {
     globalThis.fetch = fetch;
     if (descriptor) Object.defineProperty(BigQuery.prototype, "query", descriptor);
@@ -480,6 +485,56 @@ test("apps refresh still resolves store targets when the church directory fails"
       assert.equal(publishedApps(records).deploy_target_count, 1);
       assert.equal(publishedApps(records).build_church, "cedar");
       assert.ok(![...records.keys()].some((key) => key.endsWith(":churches")));
+    },
+  );
+});
+
+test("apps refresh reads BigQuery once an hour and shows the same rows in between", async (t) => {
+  let clock = Date.parse("2026-12-01T12:00:00Z");
+  t.mock.method(Date, "now", () => clock);
+  await appsRefresh(
+    () => Response.json({ data: { churches: [cedar] } }),
+    async (records, _counts, analytics) => {
+      await refreshSnapshot("apps");
+      const first = publishedApps(records);
+      clock += 3 * 60_000;
+      await refreshSnapshot("apps");
+      assert.equal(analytics.reads, 1);
+      assert.deepEqual(publishedApps(records), first);
+      clock += 60 * 60_000;
+      await refreshSnapshot("apps");
+      assert.equal(analytics.reads, 2);
+      process.env.APP_VERSIONS_LOOKBACK_DAYS = "7";
+      await refreshSnapshot("apps");
+      assert.equal(analytics.reads, 3, "another lookback never reuses these rows");
+    },
+  );
+});
+
+test("apps refresh does not save an empty BigQuery result", async () => {
+  await appsRefresh(
+    () => Response.json({ data: { churches: [cedar] } }),
+    async (_records, _counts, analytics) => {
+      analytics.empty = true;
+      assert.equal((await refreshSnapshot("apps") as { apps: number }).apps, 0);
+      analytics.empty = false;
+      assert.equal((await refreshSnapshot("apps") as { apps: number }).apps, 1);
+    },
+  );
+});
+
+test("apps refresh still publishes when the BigQuery rows cannot be saved", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  await appsRefresh(
+    () => Response.json({ data: { churches: [cedar] } }),
+    async (records) => {
+      const set = records.set.bind(records);
+      t.mock.method(records, "set", (key: string, value: string) => {
+        if (key.includes(":app-observations:")) throw new Error("Redis unavailable");
+        return set(key, value);
+      });
+      assert.deepEqual(await refreshSnapshot("apps"), { apps: 1, churches: 1 });
+      assert.equal(publishedApps(records).church, "cedar");
     },
   );
 });

@@ -1,6 +1,7 @@
 import { BigQuery } from "@google-cloud/bigquery";
 import fs from "node:fs";
 import path from "node:path";
+import { gunzipSync, gzipSync } from "node:zlib";
 import {
   githubRest,
   releaseTags,
@@ -17,7 +18,7 @@ import {
   type StoreRelease,
 } from "./stores";
 import type { AppRow } from "./types";
-import { readSnapshot } from "./cache";
+import { readSnapshot, redis, writeSnapshot } from "./cache";
 export type Apps = {
   rows: AppRow[];
   checked_at: string;
@@ -172,6 +173,22 @@ export async function appObservations(): Promise<AppRow[]> {
         ? row.latest_seen_at.value
         : row.latest_seen_at,
   }));
+}
+// Segment loads BigQuery about twice a day, so an hourly read is enough.
+// Compressed: the rows are several MB as plain JSON.
+async function hourlyObservations(): Promise<AppRow[]> {
+  const name = `app-observations:${lookbackDays()}`,
+    saved = await readSnapshot<string>(name, 3600);
+  if (saved)
+    return JSON.parse(gunzipSync(Buffer.from(saved, "base64")).toString());
+  const rows = await appObservations();
+  if (rows.length && redis())
+    await writeSnapshot(
+      name,
+      gzipSync(JSON.stringify(rows)).toString("base64"),
+      3600,
+    ).catch(() => console.warn("App observations cache write unavailable"));
+  return rows;
 }
 export const lookbackDays = () =>
   Math.min(positiveIntEnv("APP_VERSIONS_LOOKBACK_DAYS", 30), 366);
@@ -469,7 +486,10 @@ export async function buildApps(
   };
 }
 export async function computeApps(directory?: Promise<StoreChurch[]>) {
-  const [rows, source] = await Promise.all([appObservations(), appSource()]);
+  const [rows, source] = await Promise.all([
+    hourlyObservations(),
+    appSource(),
+  ]);
   // The caller starts the directory with observations. Reuse it afterward.
   // Empty or failed still runs the bundle query.
   const listed = await directory?.catch(() => undefined);
