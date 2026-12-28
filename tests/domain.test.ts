@@ -16,6 +16,7 @@ import {
   isPriorityBug,
   personMetrics,
   plannedWeeks,
+  platformFor,
   projectScoringWeeks,
   slaText,
   supportSlugs,
@@ -160,6 +161,12 @@ test("Slack project dates use UTC short weekdays nearby and retain older dates",
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
   }
+});
+test("platformFor recognizes configured platform labels and ignores Bug", () => {
+  for (const name of ["Admin", "Rock Plugin", "mobile"]) {
+    assert.equal(platformFor(issue({ labels: { nodes: [{ name }] } })), name);
+  }
+  assert.equal(platformFor(issue()), undefined);
 });
 test("SLA countdowns retain hours below one day, including overdue and boundary cases", () => {
   for (const [hours, expected] of [

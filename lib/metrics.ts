@@ -314,7 +314,8 @@ export function slaText(issue: Issue, now = Date.now()) {
 }
 export function platformFor(issue: Issue) {
   return issue.labels.nodes.find(
-    (label) => label.name.toLowerCase().replace(/ /g, "-") in config.platforms,
+    (label) =>
+      config.platforms.includes(label.name.toLowerCase().replace(/ /g, "-")),
   )?.name;
 }
 export function resolution(issues: Issue[]) {
