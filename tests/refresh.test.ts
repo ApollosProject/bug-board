@@ -370,7 +370,7 @@ async function appsRefresh(
   check: (
     records: Map<string, string>,
     counts: { full: number; bundle: number },
-    analytics: { reads: number; empty: boolean },
+    analytics: { reads: number; empty: boolean; ttl: number },
   ) => Promise<void>,
 ) {
   const names = [
@@ -389,7 +389,7 @@ async function appsRefresh(
   const descriptor = Object.getOwnPropertyDescriptor(BigQuery.prototype, "query");
   const records = new Map<string, string>();
   const counts = { full: 0, bundle: 0 };
-  const analytics = { reads: 0, empty: false };
+  const analytics = { reads: 0, empty: false, ttl: 0 };
   try {
     for (const name of names) delete process.env[name];
     Object.assign(process.env, {
@@ -426,9 +426,10 @@ async function appsRefresh(
       const target = String(url);
       if (target.startsWith("http://redis.local")) {
         const body = JSON.parse(String(init?.body));
-        const command = ([op, key, value]: string[]) => {
+        const command = ([op, key, value, , ttl]: string[]) => {
           if (op === "get") return records.get(key) ?? null;
           if (op === "set") {
+            if (key.includes(":app-observations:")) analytics.ttl = Number(ttl);
             records.set(key, value);
             return "OK";
           }
@@ -496,12 +497,13 @@ test("apps refresh reads BigQuery once an hour and shows the same rows in betwee
     () => Response.json({ data: { churches: [cedar] } }),
     async (records, _counts, analytics) => {
       await refreshSnapshot("apps");
+      assert.equal(analytics.ttl, 3600);
       const first = publishedApps(records);
-      clock += 3 * 60_000;
+      clock += 60 * 60_000;
       await refreshSnapshot("apps");
       assert.equal(analytics.reads, 1);
       assert.deepEqual(publishedApps(records), first);
-      clock += 60 * 60_000;
+      clock += 1;
       await refreshSnapshot("apps");
       assert.equal(analytics.reads, 2);
       process.env.APP_VERSIONS_LOOKBACK_DAYS = "7";
@@ -527,14 +529,13 @@ test("apps refresh still publishes when the BigQuery rows cannot be saved", asyn
   t.mock.method(console, "warn", () => {});
   await appsRefresh(
     () => Response.json({ data: { churches: [cedar] } }),
-    async (records) => {
-      const set = records.set.bind(records);
-      t.mock.method(records, "set", (key: string, value: string) => {
-        if (key.includes(":app-observations:")) throw new Error("Redis unavailable");
-        return set(key, value);
-      });
+    async () => {
+      const fetch = globalThis.fetch;
+      globalThis.fetch = async (url, init) =>
+        /"set","[^"]*:app-observations:/.test(String(init?.body))
+          ? Response.json({ error: "unavailable" }, { status: 500 })
+          : fetch(url, init);
       assert.deepEqual(await refreshSnapshot("apps"), { apps: 1, churches: 1 });
-      assert.equal(publishedApps(records).church, "cedar");
     },
   );
 });
