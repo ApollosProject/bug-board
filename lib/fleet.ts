@@ -101,14 +101,12 @@ export function fleetStats(
     ).length,
     failed_runs: failed.length,
     failure_ratio: ratio,
-    threshold_ratio: 0.1,
     dags: ids.map((id, i) => ({
       dag_id: id,
       state: !runs[i] ? "unknown" : runs[i]!.latest || "no_runs",
       dag_run_id: runs[i]?.latestId || "",
     })),
     failed_dags: failed,
-    top_failed_dags: failed.slice(0, 10),
   };
 }
 export async function fleetInventory(deadline = fleetDeadline()) {
