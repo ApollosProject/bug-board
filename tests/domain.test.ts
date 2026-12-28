@@ -430,6 +430,15 @@ test("person bug cards preserve unprioritized counts without widening alerts or 
     2,
   );
 });
+test("days early or late use the Eastern finish day", () => {
+  const days = (completedAt: string, targetDate?: string) =>
+    personMetrics("brandon", [], [], [project({ completedAt, targetDate })], timeWindow({ start: "2026-07-01", end: "2026-12-31" }))
+      .lead_completed_projects_avg_early_late;
+  assert.equal(days("2026-12-22T04:59:59Z", "2026-12-21"), 0);
+  assert.equal(days("2026-07-22T04:00:00Z", "2026-07-21"), 1);
+  assert.equal(days("2026-11-06T17:42:18Z", "2026-11-20"), -14);
+  assert.equal(days("2026-11-06T17:42:18Z"), null);
+});
 test("completed projects, incomplete projects, and scheduled weeks remain distinct", () => {
   assert.equal(plannedWeeks(project()), 1);
   assert.equal(

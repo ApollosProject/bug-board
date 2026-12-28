@@ -4,6 +4,13 @@ export const param = (s: Search, key: string) =>
   typeof s[key] === "string" ? s[key] : "";
 export const date = (n: number | Date) =>
   new Date(n).toISOString().slice(0, 10);
+const eastern = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/New_York",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+export const easternDate = (n: number | Date) => eastern.format(n);
 function validDate(s: string) {
   return (
     /^\d{4}-\d{2}-\d{2}$/.test(s) &&
