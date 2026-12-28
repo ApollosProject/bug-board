@@ -10,7 +10,7 @@ export const linear = <T>(query: string, variables: object = {}) =>
     query,
     variables,
   );
-const fields = `id identifier number title url priority createdAt updatedAt completedAt startedAt dueDate
+const fields = `id identifier number title url priority createdAt updatedAt completedAt
  slaType slaStartedAt slaMediumRiskAt slaHighRiskAt slaBreachesAt
  assignee { name displayName } project { id name } state { id name type }
  labels(first: 100) { nodes { name } } attachments(first: 100) { nodes { metadata } }`;

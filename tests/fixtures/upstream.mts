@@ -110,8 +110,8 @@ function issue(state: State, i: number, o: { created: number; completed?: number
   issues.push({
     id: `issue-${number}`, identifier: `FIX-${number}`, number, title: titles[i % titles.length],
     url: `https://linear.app/fixture/issue/FIX-${number}`, priority: o.priority,
-    createdAt: ago(o.created), updatedAt: ago(o.updated ?? end), startedAt: path.includes("progress") ? at(1) : null,
-    completedAt: o.completed === undefined ? null : ago(o.completed), dueDate: i % 6 === 0 ? day(-7) : null,
+    createdAt: ago(o.created), updatedAt: ago(o.updated ?? end),
+    completedAt: o.completed === undefined ? null : ago(o.completed),
     assignee: o.person === null ? null : assignee(o.person),
     project: o.project === undefined ? null : { id: projects[o.project].id, name: projects[o.project].name },
     state: states[state], labels: page([{ name: o.label }]), attachments: page([]),

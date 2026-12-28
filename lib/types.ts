@@ -23,8 +23,6 @@ export type Issue = {
   createdAt: string;
   updatedAt: string;
   completedAt?: string;
-  startedAt?: string;
-  dueDate?: string;
   slaBreachesAt?: string;
   slaHighRiskAt?: string;
   slaMediumRiskAt?: string;
