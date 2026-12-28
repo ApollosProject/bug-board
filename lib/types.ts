@@ -159,10 +159,8 @@ export type Fleet = {
   non_terminal_dags: number;
   failed_runs: number;
   failure_ratio: number;
-  threshold_ratio: number;
   dags: Dag[];
   failed_dags: Dag[];
-  top_failed_dags: Dag[];
 };
 export type AppRow = {
   church: string;
