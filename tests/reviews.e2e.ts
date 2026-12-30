@@ -113,3 +113,33 @@ test("clearing review filters returns the default /reviews URL", async ({
     screen.getByRole("region", "Approved pull requests"),
   ).toBeVisible();
 });
+
+test("review filters show the person the rows are filtered by", async ({
+  app,
+  screen,
+  browser,
+}) => {
+  const author = screen.getByLabel("Author", { exact: true });
+  const reviewer = screen.getByLabel("Reviewer", { exact: true });
+  const ready = screen.getByRole("region", "Ready for Review pull requests");
+  const pr = (title: string) => ready.getByRole("link", title, { exact: true });
+
+  // "For me" links with the GitHub login, not the config slug.
+  await app.open("/reviews?reviewer=Avery-Example");
+  await expect(reviewer).toHaveValue("avery");
+  await expect(pr("Remove obsolete settings")).toBeVisible();
+  await expect(pr("Bump the lint toolchain")).toHaveCount(0);
+  await screen.getByRole("button", "Filter reviews").tap();
+  await expect(browser).toHaveURL(/reviewer=avery$/);
+  await expect(pr("Remove obsolete settings")).toBeVisible();
+  await expect(pr("Bump the lint toolchain")).toHaveCount(0);
+
+  await app.open("/reviews?author=dependabot[bot]");
+  await expect(author).toHaveValue("dependabot[bot]");
+  await expect(pr("Bump the lint toolchain")).toBeVisible();
+
+  // A Linear username is not a GitHub login, so it matches no rows.
+  await app.open("/reviews?author=avery.example");
+  await expect(author).toHaveValue("avery.example");
+  await expect(ready).toContainText("No PRs in this section.");
+});
