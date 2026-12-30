@@ -7,7 +7,7 @@ import {
   slugFor,
   priorityPoints,
 } from "./config";
-import { DAY, inWindow } from "./window";
+import { DAY, easternDate, inWindow } from "./window";
 import type { Issue, Project, PullRequest, Window } from "./types";
 import { prCounts, reviewDecisionSeconds } from "./github";
 export const metricLabels = {
@@ -88,7 +88,7 @@ export function plannedWeeks(p: Project) {
 }
 export function variance(p: Project) {
   return p.targetDate && p.completedAt
-    ? (Date.parse(p.completedAt.slice(0, 10)) -
+    ? (Date.parse(easternDate(Date.parse(p.completedAt))) -
         Date.parse(p.targetDate.slice(0, 10))) /
         DAY
     : null;
